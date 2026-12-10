@@ -22,7 +22,7 @@ string Model(bool updated) => $$"""
  </process>
 </definitions>
 """;
-void Assert(bool condition, string label) { if (!condition) throw new Exception(label); Console.WriteLine("PASS: " + label); }
+void Assert(bool condition, string label) { if (!condition) throw new Exception(label); Console.WriteLine("ÚSPĚCH: " + label); }
 try
 {
     await File.WriteAllTextAsync(path, Model(false));
@@ -35,19 +35,19 @@ try
     var console = new InteractiveConsole(api, new Terminal(new StringReader("new value\n\n"), Console.Out));
     await console.ApplySavedModelAsync(path, CancellationToken.None);
     var migrated = await api.GetInstanceAsync(instanceId);
-    Assert(migrated.Id == instance.Id && migrated.DefinitionId != instance.DefinitionId, "Same instance ID; new definition");
-    Assert(!migrated.Suspended, "Automatically resumed after data collection");
-    Assert((await api.GetTasksAsync(instanceId)).Single().Id == waiting.Id, "Current task preserved");
+    Assert(migrated.Id == instance.Id && migrated.DefinitionId != instance.DefinitionId, "Stejné ID instance; nová definice");
+    Assert(!migrated.Suspended, "Automatické obnovení po doplnění údajů");
+    Assert((await api.GetTasksAsync(instanceId)).Single().Id == waiting.Id, "Aktuální úloha je zachována");
     var values = await api.GetVariablesAsync(instanceId);
-    Assert(values["added"].Value.GetString() == "new value" && !values.ContainsKey("removed") && values.ContainsKey("unrelated"), "Added input, removed obsolete field, preserved unrelated data");
+    Assert(values["added"].Value.GetString() == "new value" && !values.ContainsKey("removed") && values.ContainsKey("unrelated"), "Nový vstup doplněn, zastaralé pole odstraněno, nesouvisející data zachována");
     await api.CompleteTaskAsync(waiting.Id);
-    Assert((await api.GetTasksAsync(instanceId)).Single().TaskDefinitionKey == "newStep", "Execution follows the NEW route without restart");
+    Assert((await api.GetTasksAsync(instanceId)).Single().TaskDefinitionKey == "newStep", "Provádění pokračuje novou cestou bez restartu");
     await console.ApplySavedModelAsync(path, CancellationToken.None);
-    Assert((await api.GetInstanceAsync(instanceId)).DefinitionId == migrated.DefinitionId, "Repeated save does not restart or remigrate");
+    Assert((await api.GetInstanceAsync(instanceId)).DefinitionId == migrated.DefinitionId, "Opakované uložení nevyvolá restart ani novou migraci");
 }
 finally
 {
-    if (instanceId is not null) await api.CancelAsync(instanceId, "live migration test cleanup");
+    if (instanceId is not null) await api.CancelAsync(instanceId, "Úklid testu živé migrace");
     foreach (var definition in await api.GetDefinitionsAsync(0, 10000))
         if (definition.Key == key && !deployments.Contains(definition.DeploymentId)) deployments.Add(definition.DeploymentId);
     foreach (var deployment in deployments) await api.DeleteDeploymentAsync(deployment);

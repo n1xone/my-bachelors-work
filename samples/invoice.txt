@@ -1,6 +1,6 @@
-CONSOLE DEMONSTRATION INVOICE
-Invoice: CONSOLE-001
-Supplier: Example supplier
-Amount: 100
-Category: Misc
-This is a test attachment for the built-in Camunda Invoice Receipt process.
+UKÁZKOVÁ FAKTURA
+Faktura: CONSOLE-001
+Dodavatel: Ukázkový dodavatel
+Částka: 100
+Kategorie: Misc (ostatní)
+Testovací příloha standardního procesu Camundy Invoice Receipt.

@@ -3,8 +3,8 @@ using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
 
-// No variable values are persisted. The journal lets a repeated Save finish cleanup
-// after a timeout, lost response, or application restart without repeating migration.
+// Hodnoty proměnných se neukládají. Záznam umožní při dalším uložení dokončit úklid
+// po vypršení času, ztracené odpovědi nebo restartu aplikace bez opakování migrace.
 internal sealed record LiveUpdateRecovery(string Source, string Target, string[] Deletions, bool Resume)
 {
     private static string PathFor(string id) => Path.Combine(Directory.GetCurrentDirectory(), ".sandbox-models", ".live-updates", Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(id))) + ".json");
@@ -22,7 +22,7 @@ internal sealed record LiveUpdateRecovery(string Source, string Target, string[]
         if (!File.Exists(path)) return;
         var pending = JsonSerializer.Deserialize<LiveUpdateRecovery>(await File.ReadAllTextAsync(path, ct))!;
         if (instance.DefinitionId != pending.Source && instance.DefinitionId != pending.Target)
-            throw new InvalidOperationException("Instance version changed outside pending update; inspect it before continuing.");
+            throw new InvalidOperationException("Verze instance se změnila mimo rozpracovanou aktualizaci; před pokračováním ověřte její stav.");
         if (instance.DefinitionId == pending.Target && pending.Deletions.Length > 0)
             await api.DeleteVariablesAsync(instance.Id, pending.Deletions, ct);
         if (pending.Resume && instance.Suspended) await api.SetSuspendedAsync(instance.Id, false, ct);

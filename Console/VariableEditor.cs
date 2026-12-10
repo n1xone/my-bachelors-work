@@ -113,7 +113,7 @@ internal sealed class VariableEditor(Terminal ui)
 
         "long" => Variable.Long(long.Parse(text, CultureInfo.InvariantCulture)),
 
-        "double" => Variable.Double(double.Parse(text, CultureInfo.InvariantCulture)),
+        "double" => Variable.Double(double.Parse(text.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture)),
 
         "date" => new(JsonSerializer.SerializeToElement(FormatDate(text)), "Date"),
 
@@ -188,13 +188,16 @@ internal sealed class VariableEditor(Terminal ui)
             : value.Value.GetRawText();
     }
 
-    public static IReadOnlyList<InputField> ReadBpmnFields(string xml, string? activityId)
+    public static IReadOnlyList<InputField> ReadBpmnFields(string xml, string? activityId, string? processKey = null)
     {
         XNamespace bpmn = "http://www.omg.org/spec/BPMN/20100524/MODEL";
         XNamespace camunda = "http://camunda.org/schema/1.0/bpmn";
         var document = XDocument.Parse(xml);
-        var activity = activityId is null ? document.Descendants(bpmn + "startEvent").FirstOrDefault()
-            : document.Descendants().FirstOrDefault(e => (string?)e.Attribute("id") == activityId);
+        var scope = processKey is null ? document.Root! : document.Descendants(bpmn + "process")
+            .Single(e => (string?)e.Attribute("id") == processKey);
+        var starts = scope.Name == bpmn + "process" ? scope.Elements(bpmn + "startEvent") : scope.Descendants(bpmn + "startEvent");
+        var activity = activityId is null ? starts.FirstOrDefault()
+            : scope.Descendants().FirstOrDefault(e => (string?)e.Attribute("id") == activityId);
 
         return activity?.Descendants(camunda + "formField").Select(f => new InputField(
             (string)f.Attribute("id")!, (string?)f.Attribute("label") ?? (string)f.Attribute("id")!,

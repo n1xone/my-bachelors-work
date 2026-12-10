@@ -21,7 +21,7 @@ public sealed partial class CamundaClient : ICamundaClient
         if (http.BaseAddress is not { IsAbsoluteUri: true } address ||
             (address.Scheme != "http" && address.Scheme != "https") ||
             !address.AbsolutePath.EndsWith('/') || address.Query.Length != 0 || address.Fragment.Length != 0)
-            throw new ArgumentException("HttpClient.BaseAddress must be an HTTP(S) engine URL ending in '/', without query or fragment.", nameof(http));
+            throw new ArgumentException("HttpClient.BaseAddress musí být adresa HTTP(S) Camundy zakončená lomítkem, bez parametrů a fragmentu.", nameof(http));
         this.http = http;
     }
 
@@ -54,7 +54,7 @@ public sealed partial class CamundaClient : ICamundaClient
         await CheckAsync(response, ct).ConfigureAwait(false);
 
         return await response.Content.ReadFromJsonAsync<T>(Json, ct).ConfigureAwait(false)
-            ?? throw new JsonException("Camunda returned an unexpected null response.");
+            ?? throw new JsonException("Camunda vrátila neočekávanou prázdnou odpověď.");
     }
 
     private async Task SendAsync(
@@ -106,7 +106,7 @@ public sealed partial class CamundaClient : ICamundaClient
         string? tenantId = null, CancellationToken ct = default)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        if (resources.Count == 0) throw new ArgumentException("Deployment requires resources.");
+        if (resources.Count == 0) throw new ArgumentException("Nasazení vyžaduje alespoň jeden zdroj.");
         using var content = new MultipartFormDataContent();
         content.Add(new StringContent(name), "deployment-name");
         content.Add(new StringContent("true"), "enable-duplicate-filtering");
@@ -117,7 +117,7 @@ public sealed partial class CamundaClient : ICamundaClient
         using var response = await http.PostAsync("deployment/create", content, ct);
         await CheckAsync(response, ct);
         return await response.Content.ReadFromJsonAsync<Deployment>(Json, ct)
-            ?? throw new JsonException("Camunda returned a null deployment.");
+            ?? throw new JsonException("Camunda vrátila prázdné nasazení.");
     }
 
     public Task DeleteDeploymentAsync(string deploymentId, CancellationToken ct = default) =>
@@ -153,11 +153,25 @@ public sealed partial class CamundaClient : ICamundaClient
     public Task<ProcessInstance> GetInstanceAsync(string instanceId, CancellationToken ct = default) =>
         SendAsync<ProcessInstance>(HttpMethod.Get, $"process-instance/{E(instanceId)}", null, ct);
 
-    public Task CancelAsync(
-        string instanceId,
-        string reason,
-        CancellationToken ct = default) =>
-        SendAsync(HttpMethod.Delete, $"process-instance/{E(instanceId)}?deleteReason={E(reason)}", null, ct);
+    public async Task CancelAsync(string instanceId, string reason, CancellationToken ct = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(reason);
+        await GetInstanceAsync(instanceId, ct);
+        var batch = await SendAsync<JsonElement>(HttpMethod.Post, "process-instance/delete", new
+        {
+            processInstanceIds = new[] { instanceId },
+            deleteReason = reason
+        }, ct);
+        var batchId = batch.GetProperty("id").GetString()!;
+        var deadline = DateTime.UtcNow.AddSeconds(30);
+        while (DateTime.UtcNow < deadline)
+        {
+            try { await GetInstanceAsync(instanceId, ct); }
+            catch (CamundaException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound) { return; }
+            await Task.Delay(100, ct);
+        }
+        throw new InvalidOperationException("Zrušení stále zpracovává Camunda; před opakováním ověřte dávku " + batchId);
+    }
 
     public Task SetSuspendedAsync(
         string instanceId,
@@ -216,7 +230,7 @@ public sealed partial class CamundaClient : ICamundaClient
         ArgumentNullException.ThrowIfNull(topics);
 
         if (topics.Count == 0)
-            throw new ArgumentException("At least one topic is required.", nameof(topics));
+            throw new ArgumentException("Je nutné zadat alespoň jedno téma externích úloh.", nameof(topics));
         ArgumentOutOfRangeException.ThrowIfLessThan(maxTasks, 1);
 
         foreach (var topic in topics)
@@ -225,12 +239,69 @@ public sealed partial class CamundaClient : ICamundaClient
             ArgumentOutOfRangeException.ThrowIfLessThan(topic.LockDuration, 1);
         }
 
+        if (topics.Any(topic => topic.ProcessInstanceId is not null))
+        {
+            var locked = new List<ExternalTask>();
+            foreach (var topic in topics)
+            {
+                if (locked.Count == maxTasks) break;
+                if (topic.ProcessInstanceId is null)
+                {
+                    locked.AddRange(await FetchAndLockAsync(workerId, [topic], maxTasks - locked.Count, ct));
+                    continue;
+                }
+                var candidates = await SendAsync<ExternalTask[]>(HttpMethod.Get,
+                    $"external-task?processInstanceId={E(topic.ProcessInstanceId)}&topicName={E(topic.TopicName)}&active=true&notLocked=true", null, ct);
+                foreach (var task in candidates)
+                {
+                    if (locked.Count == maxTasks) break;
+                    try { await LockExternalTaskAsync(task.Id, workerId, topic.LockDuration, ct); }
+                    catch (CamundaException ex) when (ex.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Conflict) { continue; }
+                    Dictionary<string, Variable> variables;
+                    try
+                    {
+                        variables = await GetVariablesAsync(task.ProcessInstanceId, ct);
+                        if (task.ExecutionId is not null)
+                        {
+                            string[]? FindScopes(ActivityInstance node, string[] parents)
+                            {
+                                var scopes = parents.Concat(node.ExecutionIds ?? []).Distinct().ToArray();
+                                if ((node.ExecutionIds ?? []).Contains(task.ExecutionId)) return scopes;
+                                foreach (var child in node.ChildActivityInstances)
+                                {
+                                    var found = FindScopes(child, scopes);
+                                    if (found is not null) return found;
+                                }
+                                return null;
+                            }
+                            var tree = await GetActivitiesAsync(task.ProcessInstanceId, ct);
+                            var scopes = FindScopes(tree, []) ?? [task.ExecutionId];
+                            foreach (var scope in scopes.Where(id => id != task.ProcessInstanceId))
+                            {
+                                var local = await SendAsync<Dictionary<string, Variable>>(HttpMethod.Get,
+                                    $"execution/{E(scope)}/localVariables?deserializeValues=false", null, ct);
+                                foreach (var pair in local) variables[pair.Key] = pair.Value;
+                            }
+                        }
+                    }
+                    catch
+                    {
+                        try { await SendAsync(HttpMethod.Post, $"external-task/{E(task.Id)}/unlock", null, CancellationToken.None); }
+                        catch (HttpRequestException) { /* Lock expires even if the engine cannot release it now. */ }
+                        throw;
+                    }
+                    locked.Add(task with { WorkerId = workerId, Variables = variables });
+                }
+            }
+            return locked;
+        }
+
         return await SendAsync<ExternalTask[]>(HttpMethod.Post, "external-task/fetchAndLock", new
         {
             workerId,
             maxTasks,
             usePriority = false,
-            topics = topics.Select(t => new { t.TopicName, t.LockDuration, t.ProcessInstanceId, deserializeValues = false })
+            topics = topics.Select(t => new { t.TopicName, t.LockDuration, deserializeValues = false })
         }, ct);
     }
 

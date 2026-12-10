@@ -1,26 +1,29 @@
-# Live migration regression tests
+# Regresní testy živých migrací
 
-Run `dotnet run --project tests/LiveMigration` with a running Camunda 7 at `CAMUNDA_URL` (default localhost:8080). These tests deploy uniquely named BPMN models, create their own instances, invoke the application's Save callback, then cancel their instances and remove their deployments. Do not point them at an engine where test deployments are disallowed.
+```bash
+CAMUNDA_URL=http://127.0.0.1:28080/engine-rest/ dotnet run --project tests/LiveMigration
+```
 
-Verified on local Camunda 7.24.0 on 2026-11-14: **174 assertions** (6 original scenario, 164 matrix, 4 batch).
+Použijte samostatnou testovací Camundu 7. Bez proměnné `CAMUNDA_URL` se použije localhost:8080. Sada vytváří jedinečné modely a vlastní instance, volá skutečnou obsluhu uložení a nakonec uklidí své běhy a nasazení. Nespouštějte ji na serveru, kde nejsou testovací data povolena.
 
-Coverage:
+Sada má **174 kontrol**: 6 v základním scénáři, 164 v matici a 4 v dávkové části.
 
-- Same instance ID and current task IDs after migration; completed activity history retained.
-- New required input on an already completed form, deletion of obsolete runtime variables, preservation of unrelated variables.
-- Changed future path actually executes; repeated Save is idempotent.
-- Schema-only update, future forms not requested prematurely, current form changes.
-- Optional new field can be skipped; required empty value retries.
-- String-to-Long conversion with invalid input first; enumeration membership; numeric minimum.
-- Renamed field requests an explicit value and removes the old variable.
-- Input cancellation restores old execution and data.
-- Originally suspended instances stay suspended.
-- External task identity, timers, message subscriptions, parallel subprocess tasks.
-- Renamed current activity maps explicitly; incompatible replacement is rejected without changing the instance.
-- Simulated server rejection of migration, deletion failure after successful migration, and lost successful migration response.
-- A new console object recovers pending updates on retry without restarting the instance.
-- Invalid BPMN deployment, instances from multiple versions, mixed suspension states, same process key isolated by tenant.
+Pokrytí:
 
-The fault tests use a delegating HTTP handler against the real engine. They inject one failure at a defined boundary; they do not simulate a server crash or database failure. Tests invoke the actual backend Save callback, not browser mouse interactions. They do not establish universal compatibility for arbitrary BPMN migrations, custom Java validators, external HTML forms, multi-instance scopes or external service implementations.
+- Zachování ID instance, ID aktuálních úloh a dokončené historie.
+- Doplnění povinných polí navštíveného formuláře, odstranění zastaralých běhových proměnných a zachování nesouvisejících dat.
+- Skutečné provedení nové budoucí cesty a opakované uložení bez nové migrace.
+- Změna pouze schématu, odložení budoucích formulářů, úprava aktuálního formuláře.
+- Přeskočení nepovinného pole, opakované zadání prázdného povinného pole.
+- Převod String na Long s chybným prvním vstupem, výčet povolených hodnot a číselné minimum.
+- Přejmenování pole s výslovným zadáním nové hodnoty a odstraněním původní proměnné.
+- Zrušení vstupu obnovující původní provádění a data; zachování původního pozastavení.
+- Externí úlohy, časovače, odběry zpráv a paralelní podprocesy.
+- Výslovné mapování přejmenované aktuální aktivity; odmítnutí nekompatibilní náhrady beze změny instance.
+- Simulované odmítnutí migrace serverem, chyba odstranění po úspěšné migraci a ztracená úspěšná odpověď.
+- Obnova rozpracované aktualizace novým objektem konzole bez restartu instance.
+- Neplatné BPMN, instance z více verzí, smíšený stav pozastavení a oddělení stejného klíče podle tenantu.
 
-Fixes found by these tests: optional fields incorrectly treated as required; enum/numeric validation missing from migration input; retry could skip variable deletion after an already successful migration. Recovery metadata is stored under `.sandbox-models/.live-updates/` without variable values.
+Poruchové scénáře vkládají jednu definovanou chybu do HTTP komunikace se skutečným enginem. Nesimulují pád serveru nebo databáze. Ověřují obsluhu uložení, nikoli klikání v prohlížeči. Výsledek neprokazuje kompatibilitu libovolné změny BPMN, vlastních Java validátorů, externích HTML formulářů, všech vícenásobných aktivit ani obchodních služeb.
+
+Záznam obnovy v `.sandbox-models/.live-updates/` obsahuje názvy proměnných, nikoli hodnoty. Testy chrání opravy nepovinných polí, kontroly výčtů a číselných mezí i opakovaného odstranění proměnných po úspěšné migraci.

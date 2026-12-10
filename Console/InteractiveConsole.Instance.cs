@@ -48,10 +48,14 @@ internal sealed partial class InteractiveConsole
             foreach (var incident in incidents)
                 ui.Field("Chyba", $"{incident.IncidentType}: {incident.IncidentMessage}");
             ui.Line();
+            if (ui.Desktop is null)
+            {
             ui.Line("  1 Úlohy    2 Externí úlohy    3 Zprávy / signály    4 Proměnné");
             ui.Line("  5 Pozastavit / obnovit    6 Historie    7 Podprocesy    8 Joby / chyby");
             ui.Line("  9 Aktivity / přijímací úloha    10 Zrušit proces    11 Aktualizovat verzi    0 Zpět    Enter Obnovit");
-            var command = await ui.Ask("Akce", ct);
+            }
+            var command = ui.Desktop is null ? await ui.Ask("Akce", ct)
+                : (await ui.Menu(["Úlohy", "Externí úlohy", "Zprávy / signály", "Proměnné", "Pozastavit / obnovit", "Historie", "Podprocesy", "Joby / chyby", "Aktivity / přijímací úloha", "Zrušit proces", "Aktualizovat verzi", "Obnovit"], ct)).ToString();
 
             if (command == "0")
                 return;
@@ -59,6 +63,7 @@ internal sealed partial class InteractiveConsole
             {
                 switch (command)
                 {
+                    case "12":
                     case "":
                         break;
 
@@ -247,7 +252,7 @@ internal sealed partial class InteractiveConsole
         if (target is null)
             return;
         await api.TriggerExecutionAsync(target.Id, await editor.EditAsync([], null, ct), ct);
-        ui.Success("Execution pokračuje.");
+        ui.Success("Větev procesu pokračuje.");
     }
 
     private async Task<int> NonNegativeAsync(string prompt, CancellationToken ct)

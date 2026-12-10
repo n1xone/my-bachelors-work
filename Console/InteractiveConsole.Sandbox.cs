@@ -29,11 +29,12 @@ internal sealed partial class InteractiveConsole
         var path = await ui.Select(BpmnEditorHost.DiscoverModelFiles().ToArray(), SandboxWorkspace.Label, ct);
         if (path is null) return;
         path = BpmnEditorHost.ResolveEditableModelPath(path, Directory.GetCurrentDirectory());
-        switch (await ui.Menu(["Otevřít ve vizualizátoru", "Nasadit uloženou kopii do sandboxu a spustit test", "Publikovat tuto kopii na hlavní Camundu"], ct))
+        switch (await ui.Menu(["Otevřít ve vizualizátoru", "Nasadit uloženou kopii do sandboxu a spustit test", "Publikovat tuto kopii na hlavní Camundu", "Otevřít a otestovat lokálně na jiném portu (18080)"], ct))
         {
             case 1: await EditSandboxModelAsync(path, ct); break;
             case 2: await TestSandboxModelAsync(path, ct); break;
             case 3: await PromoteSandboxModelAsync(ct, path); break;
+            case 4: await TestSandboxModelAsync(path, ct, openBrowser: true); break;
         }
     }
 
@@ -52,18 +53,28 @@ internal sealed partial class InteractiveConsole
         var editorRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "BpmnEditor", "dist"));
         ui.Heading("Editor BPMN");
         ui.Line($"  Otevírám: {BpmnEditorHost.RelativePathForDisplay(sourcePath, Directory.GetCurrentDirectory())}");
-        ui.Line("  Uložení nasadí novou verzi do připojené Camundy a aktualizuje její aktivní instance. Data doplňte v terminálu.");
-        var selectedModelPath = await BpmnEditorHost.RunAsync(sourcePath, editorRoot, ct, ApplySavedModelAsync, sandboxMode ? CamundaConnections.SandboxAddress : CamundaConnections.MainAddress);
+        ui.Line(ui.Desktop is null
+            ? "  Uložení nasadí novou verzi do připojené Camundy a aktualizuje její aktivní instance. Data doplňte v terminálu."
+            : "Uložení nasadí novou verzi do zvolené Camundy a aktualizuje její aktivní instance. Případné hodnoty doplňte v hlavním okně.");
+        var engine = sandboxMode ? CamundaConnections.SandboxAddress : CamundaConnections.MainAddress;
+        var selectedModelPath = ui.Desktop is not null
+            ? await ui.Desktop.EditAsync(sourcePath, ApplySavedModelAsync, engine, ct)
+            : await BpmnEditorHost.RunAsync(sourcePath, editorRoot, ct, ApplySavedModelAsync, engine);
         if (selectedModelPath is null)
             return;
 
-
+        if (sandboxMode && await ui.Menu(["Otevřít a otestovat lokálně na jiném portu (18080)", "Zpět do katalogu"], ct) == 1)
+            await TestSandboxModelAsync(BpmnEditorHost.ResolveEditableModelPath(selectedModelPath, Directory.GetCurrentDirectory()), ct, openBrowser: true);
     }
 
-    private async Task TestSandboxModelAsync(string sandboxPath, CancellationToken ct)
+    private async Task TestSandboxModelAsync(string sandboxPath, CancellationToken ct, bool openBrowser = false)
     {
-        ui.Heading("Sandbox • kontrola uložené verze");
-        if (!File.Exists(sandboxPath)) throw new FileNotFoundException("Sandbox draft was not found.", sandboxPath);
+        if (!sandboxMode) throw new InvalidOperationException("Testování vyžaduje připojení k sandboxu.");
+        CamundaConnections.EnsureSeparate(CamundaConnections.MainAddress);
+        ui.Field("Testovací Camunda", CamundaConnections.SandboxAddress);
+        ui.Line("  Samostatný test od začátku; stav běžící instance hlavní Camundy se nekopíruje.");
+        ui.Heading("Testovací prostředí • kontrola uložené verze");
+        if (!File.Exists(sandboxPath)) throw new FileNotFoundException("Testovací koncept nebyl nalezen.", sandboxPath);
         var processKeys = ExecutableProcessKeys(sandboxPath);
         if (processKeys.Count == 0)
         {
@@ -71,6 +82,7 @@ internal sealed partial class InteractiveConsole
             return;
         }
 
+        await SandboxEngine.EnsureRunningAsync(ui, ct);
         var tenantId = SandboxWorkspace.ReadManifest(sandboxPath)?.Source.TenantId;
         await LoadDefinitionsAsync(ct);
         var previousVersions = definitions.Values
@@ -90,26 +102,47 @@ internal sealed partial class InteractiveConsole
         foreach (var definition in latestDefinitions)
         {
             if (!previousVersions.TryGetValue(definition.Key, out var previousVersion))
-                ui.Success($"Aktuální sandbox verze: {definition.Key} v{definition.Version} (první nasazení).");
+                ui.Success($"Aktuální testovací verze: {definition.Key} v{definition.Version} (první nasazení).");
             else if (definition.Version > previousVersion)
-                ui.Success($"Nová sandbox verze: {definition.Key} v{definition.Version} (předchozí v{previousVersion}).");
+                ui.Success($"Nová testovací verze: {definition.Key} v{definition.Version} (předchozí v{previousVersion}).");
             else
-                ui.Success($"Sandbox je aktuální: {definition.Key} v{definition.Version} (BPMN beze změny, nová verze nevznikla).");
+                ui.Success($"Testovací prostředí je aktuální: {definition.Key} v{definition.Version} (BPMN beze změny, nová verze nevznikla).");
         }
 
         if (latestDefinitions.Length == 0)
-            throw new InvalidOperationException("Camunda did not publish an executable process definition from the saved BPMN.");
+            throw new InvalidOperationException("Camunda nevytvořila ze souboru BPMN spustitelnou definici procesu.");
 
         var testDefinition = await ui.Select(latestDefinitions,
-            definition => $"{definition.Name ?? definition.Key} | {definition.Key} | v{definition.Version} | LATEST SANDBOX",
+            definition => $"{definition.Name ?? definition.Key} | {definition.Key} | v{definition.Version} | NEJNOVĚJŠÍ TESTOVACÍ",
             ct);
         if (testDefinition is null)
             return;
 
-        if (await ui.Menu(["Spustit tuto sandbox verzi a otestovat", "Zatím jen uložit v sandboxu"], ct) != 1)
+        if (openBrowser && ui.Desktop is null)
+            OpenSandboxCockpit(testDefinition.Id);
+
+        if (await ui.Menu(["Spustit tuto testovací verzi a otestovat", "Zatím jen uložit v sandboxu"], ct) != 1)
             return;
 
         await StartDefinitionAsync(testDefinition, ct);
+    }
+
+    private void OpenSandboxCockpit(string definitionId)
+    {
+        var address = CamundaConnections.SandboxCockpitAddress(definitionId);
+        ui.Field("Cockpit — testovací prostředí", address);
+        ui.Field("Seznam úloh — testovací prostředí", "http://127.0.0.1:18080/camunda/app/tasklist/");
+        try
+        {
+            var start = OperatingSystem.IsLinux()
+                ? new System.Diagnostics.ProcessStartInfo("xdg-open") { ArgumentList = { address }, UseShellExecute = false }
+                : new System.Diagnostics.ProcessStartInfo(address) { UseShellExecute = true };
+            using var browser = System.Diagnostics.Process.Start(start);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+        {
+            ui.Line("  Prohlížeč se nepodařilo otevřít: " + ex.Message + ". Otevřete odkaz výše ručně.");
+        }
     }
 
     private static HashSet<string> ExecutableProcessKeys(string path)

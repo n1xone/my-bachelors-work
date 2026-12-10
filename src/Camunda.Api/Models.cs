@@ -69,7 +69,8 @@ public sealed record ExternalTask(
     string? WorkerId,
     int? Retries,
     string? ErrorMessage,
-    Dictionary<string, Variable>? Variables);
+    Dictionary<string, Variable>? Variables,
+    string? ExecutionId = null);
 
 public sealed record TopicSubscription(
     string TopicName,
@@ -82,7 +83,8 @@ public sealed record ActivityInstance(
     string? ActivityName,
     string ActivityType,
     ActivityInstance[] ChildActivityInstances,
-    TransitionInstance[] ChildTransitionInstances);
+    TransitionInstance[] ChildTransitionInstances,
+    string[]? ExecutionIds = null);
 
 public sealed record TransitionInstance(
     string Id,
@@ -130,7 +132,7 @@ public sealed record BpmnXml(string Id, string Bpmn20Xml);
 
 /// <summary>Zachovava stav enginu a telo chyby bez opakovani zapisu, ktery uz mohl probehnout.</summary>
 public sealed class CamundaException(HttpStatusCode statusCode, string responseBody)
-    : HttpRequestException($"Camunda returned {(int)statusCode}: {responseBody}", null, statusCode)
+    : HttpRequestException($"Camunda vrátila stav {(int)statusCode}: {responseBody}", null, statusCode)
 {
     public string ResponseBody { get; } = responseBody;
 }

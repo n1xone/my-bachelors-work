@@ -8,14 +8,24 @@ internal sealed class EndOfInputException : Exception;
 internal sealed class BackException : Exception;
 
 /// <summary>Jednotny interaktivni vstup a vystup bez volani enginu a pravidel modelu.</summary>
-internal sealed class Terminal(TextReader input, TextWriter output)
+internal interface IDesktopInteraction
 {
-    public void Line(string text = "") => output.WriteLine(text);
+    void Line(string text);
+    void Heading(string title);
+    Task<string> AskAsync(string prompt, CancellationToken ct);
+    Task<int> MenuAsync(string[] choices, string back, CancellationToken ct);
+    Task<string?> EditAsync(string path, Func<string, CancellationToken, Task> save, string engine, CancellationToken ct);
+}
+
+internal sealed class Terminal(TextReader input, TextWriter output, IDesktopInteraction? desktop = null)
+{
+    public IDesktopInteraction? Desktop => desktop;
+    public void Line(string text = "") { if (desktop is null) output.WriteLine(text); else desktop.Line(text); }
 
     public void BeginScreen()
     {
-        // Avoid alternate-screen mode in VS Code terminals. It clears the scrollback history,
-        // which makes previous terminal output disappear and prevents users from reviewing past steps.
+        // Nepoužívat alternativní obrazovku terminálu VS Code, protože maže historii výpisu
+        // a brání zpětné kontrole předchozích kroků.
         ClearScreen();
     }
 
@@ -30,11 +40,12 @@ internal sealed class Terminal(TextReader input, TextWriter output)
 
     public void EndScreen()
     {
-        // Keep the normal terminal buffer so the user can still scroll and inspect earlier output.
+        // Zachovat běžný buffer terminálu pro prohlížení starších výpisů.
     }
 
     public void Heading(string title)
     {
+        if (desktop is not null) { desktop.Heading(title); return; }
         Line();
         Line(new string('─', 72));
         Line(Clean(title));
@@ -69,8 +80,9 @@ internal sealed class Terminal(TextReader input, TextWriter output)
 
     public async Task<string> Ask(string prompt, CancellationToken ct)
     {
-        output.Write("  " + prompt + " > ");
-        var text = await input.ReadLineAsync(ct) ?? throw new EndOfInputException();
+        if (desktop is null) output.Write("  " + prompt + " > ");
+        var text = desktop is null ? await input.ReadLineAsync(ct) ?? throw new EndOfInputException()
+            : await desktop.AskAsync(prompt, ct);
 
         if (text.Trim() == ":back")
             throw new BackException();
@@ -83,6 +95,7 @@ internal sealed class Terminal(TextReader input, TextWriter output)
         CancellationToken ct,
         string back = "Zpět")
     {
+        if (desktop is not null) return await desktop.MenuAsync(choices, back, ct);
         for (var i = 0; i < choices.Length; i++)
             Line($"  {i + 1,2}. {choices[i]}");
         Line($"   0. {back}");

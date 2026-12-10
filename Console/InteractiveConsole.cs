@@ -20,10 +20,10 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
     {
         shutdown = ct;
         ui.Heading(sandboxMode
-            ? "CAMUNDA SANDBOX • Správa procesů"
+            ? "TESTOVACÍ CAMUNDA • Správa procesů"
             : "CAMUNDA • Správa procesů");
         ui.Field("Server", address);
-        ui.Line("  Akce vybírejte číslem. 0 — zpět, :back — zrušit zadávání, Ctrl+C — ukončit.");
+        ui.Line(ui.Desktop is null ? "  Akce vybírejte číslem. 0 — zpět, :back — zrušit zadávání, Ctrl+C — ukončit." : "Vyberte akci tlačítkem. Zpět vás vrátí na předchozí nabídku.");
 
         try
         {
@@ -40,8 +40,8 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
                 };
                 if (sandboxMode)
                 {
-                    choices.Add("Sandbox koncepty — editor / import souboru / obnovit z Camundy");
-                    choices.Add("Publikovat sandbox model na hlavní Camundu");
+                    choices.Add("Testovací koncepty — editor / import souboru / obnovit z Camundy");
+                    choices.Add("Publikovat testovací model na hlavní Camundu");
                 }
                 choices.Add("Návod k použití");
                 choices.Add("Odstranit nasazení modelu");
@@ -89,7 +89,7 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
                             ui.Line("  6. V sandboxu otevřete BPMN ve vizualizátoru; uloženou verzi lze otestovat a pak poslat na hlavní Camundu.");
                             ui.Line("  Po provedení akce se stav znovu načte. Enter v přehledu — obnovit.");
                             ui.Line("  Průběžné sledování v jiném terminálu: dotnet run -- watch");
-                            ui.Line("  V sandbox editoru vyberte proces hlavní Camundy, například prace_1.");
+                            ui.Line("  V testovacím editoru vyberte proces hlavní Camundy, například prace_1.");
                             ui.Line("  Externí úloha: předáváte výsledek práce, konzole neprovádí její obchodní logiku.");
                             await ui.Pause(ct);
                             break;
@@ -148,7 +148,7 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
         string? activity,
         CancellationToken ct)
     {
-        var fields = VariableEditor.ReadBpmnFields(await XmlAsync(definitionId, ct), activity);
+        var fields = VariableEditor.ReadBpmnFields(await XmlAsync(definitionId, ct), activity, Key(definitionId));
 
         return fields.Count > 0 ? fields : ExampleInputs.For(Key(definitionId), activity);
     }
@@ -167,7 +167,7 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
             .GroupBy(definition => (definition.Key, definition.TenantId))
             .ToDictionary(group => group.Key, group => group.Max(definition => definition.Version));
         var model = await ui.Select(definitions.Values.OrderBy(d => d.Key).ThenByDescending(d => d.Version).ToArray(),
-            d => $"{d.Name ?? d.Key} | {d.Key} | v{d.Version}{(latestVersions[(d.Key, d.TenantId)] == d.Version ? " | LATEST" : "")}{(d.TenantId is null ? "" : " | tenant=" + d.TenantId)}{(d.Suspended ? " | POZASTAVENO" : "")}", ct);
+            d => $"{d.Name ?? d.Key} | {d.Key} | v{d.Version}{(latestVersions[(d.Key, d.TenantId)] == d.Version ? " | NEJNOVĚJŠÍ" : "")}{(d.TenantId is null ? "" : " | tenant=" + d.TenantId)}{(d.Suspended ? " | POZASTAVENO" : "")}", ct);
 
         if (model is null)
             return;
@@ -211,7 +211,7 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
         var variables = await editor.EditAsync(await FieldsAsync(model.Id, null, ct), null, ct);
         var instance = await api.StartByDefinitionAsync(model.Id, variables,
             businessKey.Length == 0 ? null : businessKey, ct);
-        ui.Success($"{(sandboxMode ? "Sandbox" : "Proces")} v{model.Version} spuštěn: {instance.Id}");
+        ui.Success($"{(sandboxMode ? "Testovací proces" : "Proces")} v{model.Version} spuštěn: {instance.Id}");
         await InstanceAsync(instance.Id, ct);
     }
 
@@ -275,7 +275,14 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
             var page = await api.GetProcessHistoryAsync(offset, 20, ct);
             for (var i = 0; i < page.Count; i++)
                 ui.Line($"  {i + 1,2}. {Terminal.Clean(DefinitionName(page[i].ProcessDefinitionId))} | {Terminal.State(page[i].State)} | {page[i].Id}");
-            var choice = await ui.Ask("Číslo — otevřít; n — další strana; p — předchozí strana; 0 — nabídka", ct);
+            string choice;
+            if (ui.Desktop is null)
+                choice = await ui.Ask("Číslo — otevřít; n — další strana; p — předchozí strana; 0 — nabídka", ct);
+            else
+            {
+                var selected = await ui.Menu([..page.Select(p => $"{DefinitionName(p.ProcessDefinitionId)} | {Terminal.State(p.State)} | {p.Id}"), "Další stránka", "Předchozí stránka"], ct);
+                choice = selected == page.Count + 1 ? "n" : selected == page.Count + 2 ? "p" : selected.ToString();
+            }
 
             if (choice == "0")
                 return;

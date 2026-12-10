@@ -6,7 +6,7 @@ using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
 
-/// <summary>Imports deployment resources into an independent editable workspace, never writing to the source engine.</summary>
+/// <summary>Importuje zdroje nasazení do odděleného pracovního adresáře; do zdrojové Camundy nezapisuje.</summary>
 internal static class SandboxWorkspace
 {
     internal sealed record ResourceFile(string Name, string File);
@@ -37,7 +37,7 @@ internal static class SandboxWorkspace
         return new(latest.Length, imported, errors);
     }
 
-    // Older source snapshots stay on disk, but do not multiply rows in the working catalogue.
+    // Starší zdrojové snímky zůstávají na disku, ale nevytvářejí duplicitní řádky katalogu.
     public static IReadOnlyList<string> LatestDrafts(IEnumerable<string> paths) => paths
         .Select(path => (Path: path, Source: ReadManifest(path)?.Source))
         .GroupBy(item => item.Source is null ? (item.Path, (string?)null) : (item.Source.Key, item.Source.TenantId))
@@ -47,7 +47,7 @@ internal static class SandboxWorkspace
     public static async Task<string> ImportAsync(ICamundaClient source, ProcessDefinition definition,
         string root, CancellationToken ct = default)
     {
-        // Server identifiers and resource names are never used as filesystem paths.
+        // Identifikátory serveru a názvy zdrojů se nepoužívají jako cesty v souborovém systému.
         var id = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(definition.Id)));
         var parent = Path.Combine(root, ".sandbox-models", "camunda");
         var folder = Path.Combine(parent, id);
@@ -57,7 +57,7 @@ internal static class SandboxWorkspace
         XDocument.Parse(xml);
         var resources = await source.GetDeploymentResourcesAsync(definition.DeploymentId, ct);
         if (definition.Resource is null || !resources.Any(r => r.Name == definition.Resource))
-            throw new InvalidOperationException("Source deployment does not identify the BPMN resource; import canceled.");
+            throw new InvalidOperationException("Zdrojové nasazení neuvádí zdroj BPMN; import byl zrušen.");
         Directory.CreateDirectory(parent);
         var temporary = Path.Combine(parent, ".import-" + Guid.NewGuid().ToString("N"));
         Directory.CreateDirectory(temporary);
@@ -89,7 +89,7 @@ internal static class SandboxWorkspace
     {
         var manifest = ReadManifest(path);
         return manifest is null ? BpmnEditorHost.RelativePathForDisplay(path, Directory.GetCurrentDirectory())
-            : $"{manifest.Source.Name ?? manifest.Source.Key} | {manifest.Source.Key} | source v{manifest.Source.Version} | tenant={manifest.Source.TenantId ?? "—"}";
+            : $"{manifest.Source.Name ?? manifest.Source.Key} | {manifest.Source.Key} | zdrojová v{manifest.Source.Version} | tenant={manifest.Source.TenantId ?? "—"}";
     }
 
     public static async Task<Deployment> DeployAsync(ICamundaClient target, string path, CancellationToken ct)
@@ -104,7 +104,7 @@ internal static class SandboxWorkspace
         foreach (var resource in manifest.Resources)
         {
             if (resource.File != Path.GetFileName(resource.File))
-                throw new InvalidOperationException("Invalid workspace resource path.");
+                throw new InvalidOperationException("Neplatná cesta ke zdroji v pracovním adresáři.");
             resources.Add(resource.Name, await File.ReadAllBytesAsync(Path.Combine(Path.GetDirectoryName(path)!, resource.File), ct));
         }
         return await target.DeployResourcesAsync("sandbox-" + manifest.Source.Key, resources, manifest.Source.TenantId, ct);

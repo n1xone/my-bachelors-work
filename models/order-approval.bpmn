@@ -5,7 +5,7 @@
  xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="OrderDefinitions" targetNamespace="https://bakalarka.example/processes">
  <bpmn:message id="DeliveredMessage" name="order_delivered" />
  <bpmn:process id="order_approval" name="Schválení objednávky" isExecutable="true" camunda:historyTimeToLive="30">
-  <bpmn:documentation>Independent API example: user task, exclusive gateway, external task and message catch event. The caller supplies approved (Boolean) at review_order.</bpmn:documentation>
+  <bpmn:documentation>Samostatná ukázka API: uživatelská úloha, výlučná brána, externí úloha a zachycení zprávy. Volající předává approved (Boolean) v kroku review_order.</bpmn:documentation>
   <bpmn:startEvent id="order_start" name="Objednávka"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
   <bpmn:userTask id="review_order" name="Schválit objednávku"><bpmn:incoming>f1</bpmn:incoming><bpmn:outgoing>f2</bpmn:outgoing></bpmn:userTask>
   <bpmn:exclusiveGateway id="approval_decision" name="Schváleno?" default="f_reject"><bpmn:incoming>f2</bpmn:incoming><bpmn:outgoing>f_approve</bpmn:outgoing><bpmn:outgoing>f_reject</bpmn:outgoing></bpmn:exclusiveGateway>

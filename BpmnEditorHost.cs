@@ -15,7 +15,7 @@ internal static class BpmnEditorHost
     {
         ArgumentNullException.ThrowIfNull(closeRequest);
         if (Interlocked.CompareExchange(ref editorCloseRequest, closeRequest, null) is not null)
-            throw new InvalidOperationException("An editor is already handling Ctrl+C.");
+            throw new InvalidOperationException("Editor již zpracovává klávesovou zkratku Ctrl+C.");
 
         return new EditorInterruptScope(closeRequest);
     }
@@ -75,7 +75,7 @@ internal static class BpmnEditorHost
     {
         var sourcePath = ResolveProjectPath(relativePath, workspaceRoot);
         if (!File.Exists(sourcePath))
-            throw new FileNotFoundException("BPMN model was not found.", sourcePath);
+            throw new FileNotFoundException("Model BPMN nebyl nalezen.", sourcePath);
 
         var sandboxPath = GetSandboxCopyPath(sourcePath, workspaceRoot);
         if (!string.Equals(sourcePath, sandboxPath, StringComparison.Ordinal))
@@ -91,7 +91,7 @@ internal static class BpmnEditorHost
     public static string ResolveProjectPath(string? relativeOrAbsolutePath, string workspaceRoot)
     {
         if (string.IsNullOrWhiteSpace(relativeOrAbsolutePath))
-            throw new ArgumentException("Path is required.");
+            throw new ArgumentException("Je nutné zadat cestu.");
 
         var root = Path.GetFullPath(workspaceRoot);
         var fullPath = Path.IsPathRooted(relativeOrAbsolutePath)
@@ -99,17 +99,17 @@ internal static class BpmnEditorHost
             : Path.GetFullPath(Path.Combine(root, relativeOrAbsolutePath));
 
         if (!IsRelativeInsideWorkspace(Path.GetRelativePath(root, fullPath)))
-            throw new InvalidOperationException("Selected BPMN file must stay inside the project workspace.");
+            throw new InvalidOperationException("Vybraný soubor BPMN musí být uvnitř pracovního adresáře projektu.");
         if (!string.Equals(Path.GetExtension(fullPath), ".bpmn", StringComparison.OrdinalIgnoreCase))
-            throw new InvalidOperationException("Selected file must have a .bpmn extension.");
+            throw new InvalidOperationException("Vybraný soubor musí mít příponu .bpmn.");
 
         return fullPath;
     }
 
-    public static async Task<string?> RunAsync(string modelPath, string webRoot, CancellationToken ct, Func<string, CancellationToken, Task>? onSaved = null, string? engineAddress = null)
+    public static async Task<string?> RunAsync(string modelPath, string webRoot, CancellationToken ct, Func<string, CancellationToken, Task>? onSaved = null, string? engineAddress = null, Action<string>? onReady = null, bool desktopMode = false, bool launchBrowser = true)
     {
         if (!File.Exists(Path.Combine(webRoot, "index.html")))
-            throw new DirectoryNotFoundException("The BPMN editor is not built. Run: cd BpmnEditor && npm ci && npm run build");
+            throw new DirectoryNotFoundException("Editor BPMN není sestaven. Spusťte: cd BpmnEditor && npm ci && npm run build");
 
         var sourcePath = Path.GetFullPath(modelPath);
         var sandboxPath = GetSandboxCopyPath(sourcePath, Directory.GetCurrentDirectory());
@@ -135,31 +135,38 @@ internal static class BpmnEditorHost
         listener.Prefixes.Add(address);
         listener.Start();
 
-        Console.WriteLine($"BPMN editor URL (open this in a browser): {address}");
-        Console.WriteLine($"Sandbox copy: {sandboxPath}");
-        Console.WriteLine("Edits are saved to the sandbox copy only. The source BPMN file is unchanged.");
-        Console.WriteLine(onSaved is null ? "Save your edits, then press Ctrl+C to return." : "Save deploys and updates active instances on the selected engine. Complete requested values in this terminal; Ctrl+C returns to the menu.");
+        Console.WriteLine($"Adresa editoru BPMN (otevřete v prohlížeči): {address}");
+        Console.WriteLine($"Pracovní kopie: {sandboxPath}");
+        Console.WriteLine("Úpravy se ukládají pouze do pracovní kopie. Zdrojový soubor BPMN zůstává beze změny.");
+        Console.WriteLine(onSaved is null ? "Uložte změny a zvolte Zpět do aplikace nebo stiskněte Ctrl+C."
+            : desktopMode ? "Uložení aktualizuje aktivní instance zvolené Camundy. Požadované hodnoty vyplňte v desktopové aplikaci; Zpět do aplikace zavře editor."
+            : "Uložení aktualizuje aktivní instance zvolené Camundy. Požadované hodnoty vyplňte v terminálu; Zpět do aplikace nebo Ctrl+C vás vrátí do nabídky.");
 
-        try
+        onReady?.Invoke(address);
+
+        if (launchBrowser)
         {
-            if (OperatingSystem.IsLinux())
+            try
             {
-                using var browser = Process.Start(new ProcessStartInfo
+                if (OperatingSystem.IsLinux())
                 {
-                    FileName = "xdg-open",
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
-                    ArgumentList = { address }
-                });
-                if (browser is null)
-                    Console.WriteLine("Browser could not be started automatically; open the editor URL above.");
+                    using var browser = Process.Start(new ProcessStartInfo
+                    {
+                        FileName = "xdg-open",
+                        UseShellExecute = false,
+                        CreateNoWindow = true,
+                        ArgumentList = { address }
+                    });
+                    if (browser is null)
+                        Console.WriteLine("Prohlížeč se nepodařilo spustit automaticky; otevřete uvedenou adresu editoru.");
+                }
+                else
+                    Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
             }
-            else
-                Process.Start(new ProcessStartInfo(address) { UseShellExecute = true });
-        }
-        catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
-        {
-            Console.WriteLine($"Browser could not be started automatically ({ex.Message}). Open the editor URL above.");
+            catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
+            {
+                Console.WriteLine($"Prohlížeč se nepodařilo spustit automaticky ({ex.Message}). Otevřete uvedenou adresu editoru.");
+            }
         }
 
         while (!ct.IsCancellationRequested)
@@ -172,8 +179,13 @@ internal static class BpmnEditorHost
                     break;
 
                 var context = await contextTask.WaitAsync(ct);
+                if (context.Request.Url?.AbsolutePath == "/api/editor" && context.Request.HttpMethod == "DELETE")
+                {
+                    await WriteTextAsync(context.Response, 200, "Editor byl zavřen", ct);
+                    break;
+                }
                 await HandleRequestAsync(context, sandboxPath, initialModelPath, webRoot,
-                    selectedPath => activeModelPath = selectedPath, ct, onSaved, engineAddress);
+                    selectedPath => activeModelPath = selectedPath, ct, onSaved, engineAddress, desktopMode);
             }
             catch (OperationCanceledException) when (ct.IsCancellationRequested)
             {
@@ -190,7 +202,7 @@ internal static class BpmnEditorHost
         string displayFileName,
         string webRoot,
         Action<string> modelSelected,
-        CancellationToken ct, Func<string, CancellationToken, Task>? onSaved, string? engineAddress)
+        CancellationToken ct, Func<string, CancellationToken, Task>? onSaved, string? engineAddress, bool desktopMode)
     {
         try
         {
@@ -225,6 +237,7 @@ internal static class BpmnEditorHost
                         JsonSerializer.SerializeToUtf8Bytes(new
                         {
                             engineAddress,
+                            desktopMode,
                             fileName = Path.GetFileName(targetPath),
                             relativePath = string.IsNullOrWhiteSpace(requestedPath) ? displayFileName : requestedPath,
                             xml
@@ -241,7 +254,7 @@ internal static class BpmnEditorHost
                     var xml = await ReadBodyAsync(context.Request, ct);
                     var document = XDocument.Parse(xml, LoadOptions.None);
                     if (document.Root?.Name.LocalName != "definitions" || document.Root.Name.NamespaceName != BpmnNamespace)
-                        throw new InvalidDataException("Expected BPMN XML with a definitions root element.");
+                        throw new InvalidDataException("Očekává se BPMN XML s kořenovým prvkem definitions.");
 
                     var temporaryPath = targetPath + ".tmp";
                     try
@@ -255,18 +268,18 @@ internal static class BpmnEditorHost
                     }
 
                     if (onSaved is not null) await onSaved(targetPath, ct);
-                    await WriteTextAsync(context.Response, 200, onSaved is null ? "Draft saved" : "Saved; active instances updated on " + engineAddress, ct);
+                    await WriteTextAsync(context.Response, 200, onSaved is null ? "Koncept uložen" : "Uloženo; aktivní instance aktualizovány na " + engineAddress, ct);
                     return;
                 }
 
                 context.Response.Headers["Allow"] = "GET, PUT";
-                await WriteTextAsync(context.Response, 405, "Method not allowed", ct);
+                await WriteTextAsync(context.Response, 405, "Metoda není povolena", ct);
                 return;
             }
 
             if (context.Request.HttpMethod != "GET")
             {
-                await WriteTextAsync(context.Response, 405, "Method not allowed", ct);
+                await WriteTextAsync(context.Response, 405, "Metoda není povolena", ct);
                 return;
             }
 
@@ -276,7 +289,7 @@ internal static class BpmnEditorHost
             var rootPrefix = Path.GetFullPath(webRoot) + Path.DirectorySeparatorChar;
             if (!fullPath.StartsWith(rootPrefix, StringComparison.Ordinal) || !File.Exists(fullPath))
             {
-                await WriteTextAsync(context.Response, 404, "Not found", ct);
+                await WriteTextAsync(context.Response, 404, "Nenalezeno", ct);
                 return;
             }
 
@@ -284,12 +297,12 @@ internal static class BpmnEditorHost
         }
         catch (HttpRequestException ex)
         {
-            Console.WriteLine("Engine update failed: " + ex.Message);
-            await WriteTextAsync(context.Response, 409, "Draft saved; engine update failed: " + ex.Message, ct);
+            Console.WriteLine("Aktualizace Camundy selhala: " + ex.Message);
+            await WriteTextAsync(context.Response, 409, "Koncept uložen; aktualizace Camundy selhala: " + ex.Message, ct);
         }
         catch (Bakalarka.ConsoleApp.BackException)
         {
-            await WriteTextAsync(context.Response, 409, "Draft saved; update canceled. Prepared instance remains suspended.", ct);
+            await WriteTextAsync(context.Response, 409, "Koncept uložen; aktualizace zrušena. Stav instance ověřte v aplikaci.", ct);
         }
         catch (InvalidDataException ex)
         {
@@ -312,7 +325,7 @@ internal static class BpmnEditorHost
     private static async Task<string> ReadBodyAsync(HttpListenerRequest request, CancellationToken ct)
     {
         if (request.ContentLength64 > MaxModelBytes)
-            throw new InvalidDataException("BPMN file is too large (10 MB maximum).");
+            throw new InvalidDataException("Soubor BPMN je příliš velký (nejvýše 10 MB).");
 
         using var body = new MemoryStream();
         var buffer = new byte[16 * 1024];
@@ -320,7 +333,7 @@ internal static class BpmnEditorHost
         while ((read = await request.InputStream.ReadAsync(buffer, ct)) > 0)
         {
             if (body.Length + read > MaxModelBytes)
-                throw new InvalidDataException("BPMN file is too large (10 MB maximum).");
+                throw new InvalidDataException("Soubor BPMN je příliš velký (nejvýše 10 MB).");
             await body.WriteAsync(buffer.AsMemory(0, read), ct);
         }
 

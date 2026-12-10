@@ -15,20 +15,20 @@ internal static class ScenarioDemo
         {
             await using var file = File.OpenRead(Path.Combine(root, path));
             var deployment = await api.DeployAsync("api-demo-" + Path.GetFileNameWithoutExtension(path), file, Path.GetFileName(path), ct);
-            Console.WriteLine($"DEPLOY {path}: {deployment.Id}");
+            Console.WriteLine($"NASAZENÍ {path}: {deployment.Id}");
         }
 
         await Registration(api, ct);
         await Order(api, approved: true, ct);
         await Order(api, approved: false, ct);
         await Incident(api, ct);
-        Console.WriteLine("PASS: registrace, schválení, zamítnutí, incident a zrušení; stejné C# API.");
+        Console.WriteLine("ÚSPĚCH: registrace, schválení, zamítnutí, incident a zrušení; stejné C# API.");
     }
 
     private static void Check(bool success, string message)
     {
         if (!success)
-            throw new InvalidOperationException("FAIL: " + message);
+            throw new InvalidOperationException("CHYBA: " + message);
         Console.WriteLine("  OK: " + message);
     }
 
@@ -39,7 +39,7 @@ internal static class ScenarioDemo
         CancellationToken ct)
     {
         var instance = await api.StartAsync(key, businessKey: "api-demo-" + Guid.NewGuid().ToString("N"), ct: ct);
-        Console.WriteLine($"START {key}: {instance.Id}");
+        Console.WriteLine($"SPUŠTĚNÍ {key}: {instance.Id}");
 
         try
         {
@@ -53,12 +53,12 @@ internal static class ScenarioDemo
             try
             {
                 await api.GetInstanceAsync(instance.Id, cleanup.Token);
-                await api.CancelAsync(instance.Id, "API demo cleanup", cleanup.Token);
+                await api.CancelAsync(instance.Id, "Úklid ukázky API", cleanup.Token);
             }
             catch (CamundaException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
             }
-            catch (Exception ex) { Console.Error.WriteLine($"Cleanup {instance.Id}: {ex.Message}"); }
+            catch (Exception ex) { Console.Error.WriteLine($"Úklid {instance.Id}: {ex.Message}"); }
         }
     }
 
@@ -71,7 +71,7 @@ internal static class ScenarioDemo
     {
         var task = (await api.GetTasksAsync(id, ct: ct)).Single(t => t.TaskDefinitionKey == activity);
         await api.CompleteTaskAsync(task.Id, vars, ct);
-        Console.WriteLine($"  USER TASK {activity}");
+        Console.WriteLine($"  UŽIVATELSKÁ ÚLOHA {activity}");
     }
 
     private static async Task CompleteExternal(
@@ -83,7 +83,7 @@ internal static class ScenarioDemo
     {
         var worker = "api-demo-" + id;
         var tasks = await api.FetchAndLockAsync(worker, [new(topic, ProcessInstanceId: id)], ct: ct);
-        Check(tasks.Count == 1, $"external topic {topic}");
+        Check(tasks.Count == 1, $"téma externí úlohy {topic}");
         await api.CompleteExternalTaskAsync(tasks[0].Id, worker, vars, ct);
     }
 
@@ -94,7 +94,7 @@ internal static class ScenarioDemo
         CancellationToken ct)
     {
         var history = await api.GetHistoryAsync(id, ct);
-        Check(history.State == "COMPLETED" && history.EndTime is not null, "history: COMPLETED");
+        Check(history.State == "COMPLETED" && history.EndTime is not null, "historie: dokončeno");
         var activities = await api.GetActivityHistoryAsync(id, ct: ct);
         Check(activities.Any(a => a.ActivityId == endActivity && a.EndTime is not null), "end event: " + endActivity);
         Check((await api.GetIncidentsAsync(id, ct: ct)).Count == 0, "bez incidentů");
@@ -104,7 +104,7 @@ internal static class ScenarioDemo
         {
             await CompleteUser(api, id, "registration_form", new()
             {
-                ["userName"] = Variable.String("Test Student"),
+                ["userName"] = Variable.String("Testovací student"),
                 ["department"] = Variable.String("IT"),
                 ["approved"] = Variable.Boolean(true)
             }, ct);

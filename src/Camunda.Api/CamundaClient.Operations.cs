@@ -127,8 +127,23 @@ public sealed partial class CamundaClient
         string instanceId,
         int firstResult = 0,
         int maxResults = 100,
-        CancellationToken ct = default) =>
-        await SendAsync<Execution[]>(HttpMethod.Get, $"execution?processInstanceId={E(instanceId)}&{Page(firstResult, maxResults)}", null, ct);
+        CancellationToken ct = default)
+    {
+        var executions = await SendAsync<Execution[]>(HttpMethod.Get,
+            $"execution?processInstanceId={E(instanceId)}&{Page(firstResult, maxResults)}", null, ct);
+        if (executions.Length == 0) return executions;
+        // Odpověď REST pro větev neobsahuje activityId. Doplní se ze stromu běžících aktivit.
+        var activities = new Dictionary<string, string>();
+        void Visit(ActivityInstance node)
+        {
+            if (node.ActivityType != "processDefinition")
+                foreach (var id in node.ExecutionIds ?? []) activities[id] = node.ActivityId;
+            foreach (var transition in node.ChildTransitionInstances) activities[transition.ExecutionId] = transition.ActivityId;
+            foreach (var child in node.ChildActivityInstances) Visit(child);
+        }
+        Visit(await GetActivitiesAsync(instanceId, ct));
+        return executions.Select(e => e with { ActivityId = activities.GetValueOrDefault(e.Id) }).ToArray();
+    }
 
     public async Task<IReadOnlyList<HistoricProcess>> GetProcessHistoryAsync(
         int firstResult = 0,

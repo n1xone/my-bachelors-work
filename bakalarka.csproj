@@ -10,10 +10,16 @@
 
   <ItemGroup>
     <Compile Include="Program.cs" />
+    <Compile Include="Desktop/*.cs" />
     <Compile Include="BpmnEditorHost.cs" />
     <Content Include="samples/*" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="models/*.bpmn" CopyToOutputDirectory="PreserveNewest" />
     <Compile Include="Console/*.cs" />
     <ProjectReference Include="src/Camunda.Api/Camunda.Api.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia.Desktop" Version="12.2.0" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.2.0" />
   </ItemGroup>
 </Project>

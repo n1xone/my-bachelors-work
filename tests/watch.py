@@ -1,4 +1,4 @@
-"""Exercise the real CLI against a changing HTTP engine stub; no third-party packages."""
+"""Ověření skutečného CLI proti proměnlivé simulaci HTTP enginu; bez externích balíčků."""
 import http.server
 import json
 import os
@@ -85,12 +85,12 @@ with tempfile.TemporaryDirectory() as temp:
             phase = 5
             wait_for('PROCES UKONČEN p1 | COMPLETED')
             time.sleep(.4)
-            assert process.poll() is None, 'Watcher stopped after process completion'
+            assert process.poll() is None, 'Sledovač se zastavil po dokončení procesu'
             assert 'DO-NOT-PRINT-THIS' not in log.read_text()
-            assert not writes, f'Watcher changed engine state: {writes}'
+            assert not writes, f'Sledovač změnil stav Camundy: {writes}'
             process.send_signal(signal.SIGINT)
             assert process.wait(timeout=5) == 130
-            print('PASS: startup retry, new task, claim, variable change, disappearance, completed history, no duplicate events, hidden values, read-only, continues waiting, Ctrl+C')
+            print('ÚSPĚCH: opakování při spuštění, nová úloha, převzetí, změna proměnné, zmizení, dokončená historie, bez duplicit, skryté hodnoty, pouze čtení, pokračující čekání, Ctrl+C')
         finally:
             if process.poll() is None:
                 process.kill()

@@ -5,7 +5,7 @@
  xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="RegistrationDefinitions" targetNamespace="https://bakalarka.example/processes">
  <bpmn:message id="RegistrationConfirmed" name="registration_confirmed" />
  <bpmn:process id="console_registration" name="Registrace — konzolová ukázka" isExecutable="true" camunda:historyTimeToLive="30">
-  <bpmn:documentation>Console-only registration: typed form, decision, manual external task and direct message confirmation. No email, browser, password or application database required.</bpmn:documentation>
+  <bpmn:documentation>Ukázková registrace: typovaný formulář, rozhodnutí, ruční externí úloha a potvrzení zprávou. Nevyžaduje e-mail, heslo ani aplikační databázi.</bpmn:documentation>
   <bpmn:startEvent id="registration_start" name="Registrace"><bpmn:outgoing>f1</bpmn:outgoing></bpmn:startEvent>
   <bpmn:userTask id="registration_form" name="Vyplnit registraci">
    <bpmn:extensionElements><camunda:formData>

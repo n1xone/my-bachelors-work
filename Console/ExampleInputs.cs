@@ -7,7 +7,7 @@ internal static class ExampleInputs
     {
         ("invoice", null) =>
         [
-            new("creditor", "Dodavatel", "String", "Example supplier"),
+            new("creditor", "Dodavatel", "String", "Ukázkový dodavatel"),
             new("amount", "Částka", "Double", "100"),
             new("invoiceNumber", "Číslo faktury", "String", "CONSOLE-001"),
             new("invoiceCategory", "Kategorie", "String", "Misc", "Kategorie: Misc, Travel Expenses, Software License Costs"),

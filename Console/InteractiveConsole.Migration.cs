@@ -7,6 +7,7 @@ internal sealed partial class InteractiveConsole
 {
     internal async Task ApplySavedModelAsync(string path, CancellationToken ct)
     {
+        if (sandboxMode) await SandboxEngine.EnsureRunningAsync(ui, ct);
         await DeployAsync(path, ct);
         await LoadDefinitionsAsync(ct);
         var tenant = SandboxWorkspace.ReadManifest(path)?.Source.TenantId;
@@ -57,7 +58,7 @@ internal sealed partial class InteractiveConsole
         var target = selectedTarget ?? await ui.Select(definitions.Values.Where(d => d.Key == source.Key && d.TenantId == source.TenantId && d.Version > source.Version && !d.Suspended).OrderByDescending(d => d.Version).ToArray(), d => $"{d.Key} v{d.Version}", ct);
         if (target is null) return;
         process = await api.GetInstanceAsync(process.Id, ct);
-        if (process.DefinitionId != source.Id) throw new InvalidOperationException("Instance changed version; retry the update.");
+        if (process.DefinitionId != source.Id) throw new InvalidOperationException("Verze instance se změnila; aktualizaci zopakujte.");
         var oldXml = (await api.GetBpmnAsync(source.Id, ct)).Bpmn20Xml;
         var newXml = (await api.GetBpmnAsync(target.Id, ct)).Bpmn20Xml;
         var plan = await api.GenerateMigrationAsync(source.Id, target.Id, ct);
@@ -65,7 +66,7 @@ internal sealed partial class InteractiveConsole
         var report = await api.ValidateMigrationAsync(plan, ct);
         if (report.GetProperty("instructionReports").EnumerateArray().Any(r => r.GetProperty("failures").GetArrayLength() > 0)
             || report.GetProperty("variableReports").EnumerateObject().Any())
-            throw new InvalidOperationException("Migration plan rejected: " + report.GetRawText());
+            throw new InvalidOperationException("Migrační plán byl odmítnut: " + report.GetRawText());
         ui.Field("Instance", process.Id);
         ui.Field("Verze", $"v{source.Version} → v{target.Version}");
         ui.Line("Budoucí kroky použijí novou verzi. Dokončené kroky se neopakují. Zkontrolujte plán migrace.");
@@ -120,7 +121,7 @@ internal sealed partial class InteractiveConsole
         }
         catch
         {
-            // On a rejected migration, the old definition is still consistent and can resume.
+            // Při odmítnutí migrace zůstává původní definice konzistentní a lze ji obnovit.
             var actual = await api.GetInstanceAsync(process.Id, CancellationToken.None);
             if (pausedByUs && actual.DefinitionId == source.Id)
             {
@@ -130,10 +131,10 @@ internal sealed partial class InteractiveConsole
             }
             if (actual.DefinitionId == source.Id) LiveUpdateRecovery.Clear(process.Id);
             ui.Line(actual.DefinitionId == source.Id ? "Aktualizace neprovedena; původní instance zachována."
-                : "Migrace proběhla; odpověď nebo dokončení aktualizace selhalo. Opakujte Save pro dokončení. Stav instance: " + (actual.Suspended ? "pozastavena" : "aktivní"));
+                : "Migrace proběhla; odpověď nebo dokončení aktualizace selhalo. Opakujte uložení pro dokončení. Stav instance: " + (actual.Suspended ? "pozastavena" : "aktivní"));
             throw;
         }
-        // Resume only after the complete update succeeded.
+        // Obnovit až po úspěšném dokončení celé aktualizace.
         if (completed && pausedByUs) await api.SetSuspendedAsync(process.Id, false, CancellationToken.None);
         if (completed) LiveUpdateRecovery.Clear(process.Id);
     }
