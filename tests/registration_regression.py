@@ -1,4 +1,4 @@
-"""Regrese H2/H3 na oddělené Camundě. Výstupy externí práce jsou syntetické."""
+"""Ověření validace registrace a synchronizace paralelních větví na testovací Camundě."""
 import json as json_module
 import os
 from pathlib import Path
@@ -63,7 +63,7 @@ try:
         if not valid:
             assert variables['validationErrors']['value']
             assert call('GET', 'task', params={'processInstanceId': instance})[0]['taskDefinitionKey'] == 'reg'
-            print('PASS H2 invalid registration returns to form with errors')
+            print('PASS Neplatná registrace se vrátí do formuláře s chybami.')
             continue
         call('POST', 'message', json={'messageName': 'approve_user', 'processInstanceId': instance})
         tasks = call('GET', 'external-task', params={'processInstanceId': instance})
@@ -75,8 +75,8 @@ try:
         assert result['taskDefinitionKey'] == 'show_results'
         call('POST', 'task/' + result['id'] + '/complete', json={})
         assert call('GET', 'history/process-instance/' + instance)['state'] == 'COMPLETED'
-        print('PASS H2 valid registration validates without injected flag')
-        print('PASS H3 both branches must finish before result')
+        print('PASS Proces sám ověří platnou registraci.')
+        print('PASS Výsledek se zobrazí až po dokončení obou větví.')
 finally:
     for instance in call('GET', 'process-instance', params={'processDefinitionKey': key}):
         call('DELETE', 'process-instance/' + instance['id'])

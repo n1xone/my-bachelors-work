@@ -1,6 +1,6 @@
 # Správa procesů BPMN v Camundě
 
-Bakalářský projekt v C# / .NET 10: desktopová aplikace Avalonia, vizuální editor BPMN v prohlížeči a samostatně použitelná knihovna `Camunda.Api` pro REST API Camundy 7. Rozhraní, nápověda a dokumentace projektu jsou česky. Technické identifikátory, příkazy a názvy z externích procesů se nepřekládají; podrobnosti chyb serveru se zachovávají v původním znění.
+Projekt obsahuje desktopovou aplikaci v Avalonia UI, editor BPMN v prohlížeči a knihovnu `Camunda.Api` pro přístup k REST API Camundy 7. Aplikace i knihovna používají C# a .NET 10.
 
 ## Programové řízení bez GUI
 
@@ -14,7 +14,7 @@ curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:18080/e
 dotnet run --project demo/ProcessClient -- all
 ```
 
-Klient nasadí dvě ukázkové BPMN do tenantu `api-demo` v testovací Camundě. Sám spustí a vyhodnotí čtyři instance. Očekávaný výsledek je `Hotovo. Ověřených scénářů: 4.` Jednotlivé varianty lze vybrat argumentem `new`, `existing`, `approve` nebo `reject`. Externí služby jsou simulované. [Krátký scénář obhajoby v ruštině](DEMO_GUIDE.md).
+Klient nasadí dvě ukázkové BPMN do tenantu `api-demo` v testovací Camundě. Sám spustí a vyhodnotí čtyři instance. Očekávaný výsledek je `Hotovo. Ověřených scénářů: 4.` Jednotlivé varianty lze vybrat argumentem `new`, `existing`, `approve` nebo `reject`. Externí služby jsou simulované.
 
 ## Spuštění
 
@@ -52,7 +52,7 @@ Ruční spuštění testovací Camundy:
 docker compose -f docker-compose.sandbox.yml up -d
 ```
 
-Její webová administrace je na `http://127.0.0.1:18080/camunda/`. Nový kontejner neobsahuje standardní fakturační ukázku; existující nasazení se automaticky nemažou. Modely v `models/` jsou výslovně spouštěné testovací příklady.
+Testovací Camundu zastavíte příkazem `docker compose -f docker-compose.sandbox.yml stop`. Webová administrace je na `http://127.0.0.1:18080/camunda/`. Nový kontejner neobsahuje standardní fakturační ukázku; existující nasazení se automaticky nemažou. Modely v `models/` jsou výslovně spouštěné testovací příklady.
 
 Import nepřenáší Java delegáty, spuštěné externí pracovníky, databáze ani závislosti z jiných nasazení. Ty je nutné připravit odděleně. Odkazy na konkrétní verze podprocesů mohou vyžadovat úpravu. Kontrola adres brání použití místního testovacího portu jako hlavního serveru, nerozpozná však libovolné proxy nad stejnou databází.
 
@@ -151,9 +151,19 @@ AUDIT_BROWSER_URL=http://127.0.0.1:28081/engine-rest/ node tests/browser_flow.cj
 
 Konzolový test vyžaduje standardní aplikaci Invoice/ReviewInvoice. Přehled pokrytí a omezení: [testy enginu](tests/Engine.Tests/README.md), [desktopové testy](tests/Desktop.Tests/README.md), [migrační testy](tests/LiveMigration/README.md).
 
-## Opravená registrační ukázka
+## Registrace uživatele
 
-`models/prace_1.bpmn` zachovává obsah verze 17 a obnovuje propojení validace a obou paralelních větví podle verze 15. Nasazení provádějte nejprve na oddělené testovací Camundě. Soubor sám nemění existující hlavní definice ani instance. Externí témata `check_user`, `create_account`, `db_save` a `send_email` vyžadují pracovníka nebo ruční předání testového výsledku.
+Model `models/prace_1.bpmn` ověřuje údaje z formuláře. Po schválení registrace čeká na dokončení obou paralelních větví pro uložení dat a odeslání e-mailu.
+
+Skript `demo/registration_worker.py` simuluje jednu externí úlohu vybrané instance. Používá stejné připojení jako CLI bez prefixu `sandbox`. Před spuštěním ověřte adresu `CAMUNDA_URL` a použijte testovací instanci procesu `prace_1` s business key začínajícím na `DEMO-`. Po sestavení projektu nahraďte `ID` identifikátorem instance a zadejte aktivní téma.
+
+```bash
+python3 demo/registration_worker.py ID check_user
+```
+
+Téma `check_user` vrátí `userExists=true` pro adresu `existing@example.invalid`. U témat `create_account`, `db_save` a `send_email` skript pouze dokončí úlohu. Nevytváří účet, nezapisuje do databáze ani neposílá e-mail.
+
+## Příkazy CLI pro práci s instancemi
 
 Adresní `fetch` vybírá a zamyká konkrétní úlohy požadované instance. Obecný odběr bez ID instance používá `fetchAndLock`. Zrušení s důvodem používá dávkovou operaci Camundy a čeká nejvýše 30 sekund na odstranění runtime instance. Při časovém limitu nebo přerušení ověřte uvedené ID dávky před opakováním. Tato operace vyžaduje oprávnění k vytvoření dávky a běžící job executor. Desetinný vstup přijímá tečku i čárku bez oddělovačů tisíců.
 
@@ -164,22 +174,3 @@ Projekt podporuje uvedené operace Camundy 7, nikoli celé REST API. Neobsahuje 
 Dotazy netvoří atomický snímek; sledování může minout změny mezi dotazy. Výsledek dokončené instance závisí na dostupnosti historie. Obchodní logiku externích úloh provádí samostatný pracovník; ruční dokončení pouze předává výsledek Camundě. HTML/JavaScript formuláře se v desktopu nevykonávají. Soubory se při nahrávání načítají do paměti. Pokud model BPMN neobsahuje diagram, editor se pokusí jeho prvky automaticky rozmístit.
 
 Dokumentace: [REST API Camundy 7](https://docs.camunda.org/manual/7.24/reference/rest/) a [typované proměnné](https://docs.camunda.org/manual/7.24/reference/rest/overview/variables/).
-
-## Příprava obhajoby
-
-[Průvodce obhajobou v ruštině](DEFENSE_GUIDE_RU.md) vysvětluje zdrojový kód, průchod jedné operace až do enginu a 25 otázek s odpověďmi v češtině i ruštině. [Osmiminutová ukázka](DEMO_GUIDE.md) využívá testovací Camundu na portu 18080.
-
-Pro samostatnou rozšířenou ruční ukázku s existujícím hlavním kontejnerem a kontrolou REST použijte následující příkazy.
-
-```bash
-docker start camunda7
-curl -fsS http://localhost:8080/engine-rest/version
-npm --prefix BpmnEditor ci
-npm --prefix BpmnEditor run build
-dotnet build
-dotnet run --no-build
-```
-
-Testovací engine lze spustit příkazem `docker compose -f docker-compose.sandbox.yml up -d` a zastavit přes `docker compose -f docker-compose.sandbox.yml stop`. Editor zavřete tlačítkem **Zpět do aplikace**, desktopové okno tlačítkem **Zavřít aplikaci** a sledování v terminálu přes Ctrl+C. Hlavní kontejner lze po skončení práce zastavit pomocí `docker stop camunda7`.
-
-Pro simulaci registrace spusťte `prace_1` s business key začínajícím `DEMO-`. Po sestavení lze obsloužit jedno téma příkazem `python3 demo/registration_worker.py ID TÉMA`. Skript používá stejné nastavení hlavního připojení jako CLI. Simulace porovnává adresu s `existing@example.invalid` a u ostatních témat předává výsledek simulované práce. Nevytváří záznam v databázi ani neposílá e-mail.

@@ -41,7 +41,7 @@ try
     var instance = await Start(definition);
     var vars = new Dictionary<string, Variable>
     {
-        ["s"] = Variable.String("Příliš žluťoučký / Привет"), ["b"] = Variable.Boolean(false),
+        ["s"] = Variable.String("Příliš žluťoučký kůň / 100 €"), ["b"] = Variable.Boolean(false),
         ["i"] = Variable.Integer(-2147483648), ["l"] = Variable.Long(9007199254740993),
         ["d"] = Variable.Double(1.25), ["n"] = Variable.Null(),
         ["date"] = VariableEditor.Parse("2026-11-27T12:00:00+01:00", "Date"),

@@ -1,4 +1,4 @@
-"""Complete one simulated external step for an explicitly selected DEMO registration."""
+"""Dokončí jednu simulovanou externí úlohu vybrané testovací registrace."""
 import argparse
 import json
 from pathlib import Path
@@ -22,14 +22,14 @@ def cli(*args):
 def complete(instance_id, topic):
     instance = cli('instance', instance_id)
     if not (instance.get('businessKey') or '').startswith('DEMO-'):
-        raise ValueError('У экземпляра должен быть business key с префиксом DEMO-.')
+        raise ValueError('Business key instance musí začínat na DEMO-.')
     definitions = cli('definitions')
     if not any(d['id'] == instance['definitionId'] and d['key'] == 'prace_1' for d in definitions):
-        raise ValueError('Выберите демонстрационный экземпляр процесса prace_1.')
+        raise ValueError('Vyberte testovací instanci procesu prace_1.')
     worker = 'demo-registration-' + uuid.uuid4().hex
     tasks = cli('fetch', topic, worker, instance_id, '1')
     if len(tasks) != 1 or tasks[0]['processInstanceId'] != instance_id:
-        raise ValueError('Для выбранного экземпляра нет доступной задачи этой темы.')
+        raise ValueError('Vybraná instance nemá pro toto téma žádnou dostupnou úlohu.')
     task = tasks[0]
     outputs = {}
     if topic == 'check_user':
@@ -39,7 +39,7 @@ def complete(instance_id, topic):
         variables = Path(folder) / 'outputs.json'
         variables.write_text(json.dumps(outputs), encoding='utf-8')
         cli('external-complete', task['id'], worker, str(variables))
-    print(f'{topic}: симуляция завершена для {instance_id}')
+    print(f'{topic}: simulace pro instanci {instance_id} dokončena')
     return outputs
 
 

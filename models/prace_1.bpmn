@@ -142,7 +142,7 @@ function isBlank(value) {
 }
 
 function isNameValid(value) {
-  return /^[A-Za-zА-Яа-яЁёČčŠšŽžÁáÉéÍíÓóÚúÝýŮůĚěŘřŤťĎďŇň\s-]+$/.test(String(value));
+  return /^[A-Za-z\u0410-\u042F\u0430-\u044F\u0401\u0451ČčŠšŽžÁáÉéÍíÓóÚúÝýŮůĚěŘřŤťĎďŇň\s-]+$/.test(String(value));
 }
 
 if (isBlank(firstName) || !isNameValid(firstName)) {
