@@ -1,6 +1,7 @@
-namespace Bakalarka.ConsoleApp;
+namespace Camunda.Api;
 
-internal static class Pagination
+/// <summary>Načte po stránkách všechny výsledky dotazu. Token zrušení předává volající v readPage.</summary>
+public static class Pagination
 {
     public static async Task<List<T>> ReadAllAsync<T>(Func<int, int, Task<IReadOnlyList<T>>> readPage)
     {

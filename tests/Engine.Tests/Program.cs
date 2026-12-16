@@ -52,6 +52,20 @@ try
             ["objectTypeName"] = JsonSerializer.SerializeToElement("java.util.HashMap") })
     };
     await api.SetVariablesAsync(instance.Id, vars);
+    var state = await api.GetStateAsync(instance.Id);
+    var form = state.CandidateActions.Single();
+    Check(state.Status == ProcessStatus.Waiting && form.Kind == ActionKind.SubmitForm &&
+        state.UserTasks.Single().Id == form.TargetId && state.ActivityTree!.ChildActivityInstances.Single().ActivityId == form.ActivityId,
+        "Stav propojuje aktivní krok, úlohu a návrh odeslání formuláře");
+    Check(state.Model!.Key == key && state.Model.Elements.Single(e => e.Id == "a").TargetRef == "wait" &&
+        state.Variables!["i"].Value.GetInt32() == int.MinValue, "Dostupný je model i hodnoty proměnných");
+    Check((await api.GetTaskAsync(form.TargetId)).TaskDefinitionKey == "wait", "Detail konkrétní uživatelské úlohy");
+    Check((await api.GetVariableAsync(instance.Id, "obj")).Value.GetString() == vars["obj"].Value.GetString(),
+        "Jednotlivá proměnná zachovává serializovaný objekt");
+    Check(Encoding.UTF8.GetString(await api.GetVariableDataAsync(instance.Id, "file")) == "file-audit",
+        "Obsah souboru je dostupný z veřejného API");
+    try { await api.GetStateAsync(key + "_missing"); throw new Exception("Chybí chyba pro neznámou instanci"); }
+    catch (CamundaException ex) { Check(ex.StatusCode == System.Net.HttpStatusCode.NotFound, "Neznámé ID nemá platný stav"); }
     var read = await api.GetVariablesAsync(instance.Id);
     foreach (var name in new[] { "s", "b", "i", "l", "d", "n", "json", "obj" })
         Check(read[name].Value.ToString() == vars[name].Value.ToString(), "Zápis a čtení typované proměnné " + name);
@@ -62,11 +76,18 @@ try
     await api.DeleteVariablesAsync(instance.Id, ["s", "n"]);
     Check(!(await api.GetVariablesAsync(instance.Id)).ContainsKey("s"), "Odstranění proměnné je uloženo");
     await api.SetSuspendedAsync(instance.Id, true);
+    Check(await api.GetStateAsync(instance.Id) is { Status: ProcessStatus.Suspended, CandidateActions.Count: 0 },
+        "Pozastavená instance nenabízí provedení úlohy");
+    Check((await api.ExecuteActionAsync(form)).Outcome == ActionOutcome.Stale, "Před pozastavením načtená akce je odmítnuta");
     Check((await api.GetInstanceAsync(instance.Id)).Suspended, "Pozastavení instance je uloženo");
     await api.SetSuspendedAsync(instance.Id, false);
     Check(!(await api.GetInstanceAsync(instance.Id)).Suspended, "Instance je obnovena");
     var task = (await api.GetTasksAsync(instance.Id)).Single();
     await api.ClaimTaskAsync(task.Id, "demo"); Check((await api.GetTasksAsync(instance.Id)).Single().Assignee == "demo", "Převzetí úlohy je uloženo");
+    Check((await api.GetStateAsync(instance.Id)).CandidateActions.Count == 0 &&
+        (await api.GetStateAsync(instance.Id, new ProcessActor(UserId: "demo"))).CandidateActions.Single().Assignee == "demo",
+        "Po převzetí se změní návrhy pro řešitele a ostatní klienty");
+    Check((await api.ExecuteActionAsync(form)).Outcome == ActionOutcome.Stale, "Převzatou úlohu starý klient nedokončí");
     await api.UnclaimTaskAsync(task.Id); Check((await api.GetTasksAsync(instance.Id)).Single().Assignee is null, "Uvolnění úlohy je uloženo");
     Check((await api.GetTaskFormVariablesAsync(task.Id)).ContainsKey("i"), "Proměnné formuláře úlohy jsou čitelné");
     try { await api.DeleteDeploymentAsync(definition.DeploymentId); throw new Exception("Nasazení s aktivní instancí bylo odstraněno"); }
@@ -81,9 +102,15 @@ try
     Check((await target.GetBpmnAsync(copied.Id)).Bpmn20Xml.Contains("Edited"), "Upravený koncept je nasazen do oddělené Camundy");
     Check((await api.GetBpmnAsync(definition.Id)).Bpmn20Xml.Contains("Original") && (await api.GetInstanceAsync(instance.Id)).DefinitionId == definition.Id, "Testovací nasazení a spuštění nemění zdrojovou definici ani instanci");
     var publish = await SandboxWorkspace.DeployAsync(api, draft, default); deployments.Add((api, publish.Id));
+    var versions = await api.GetVersionsAsync(key);
+    Check(versions.Select(d => d.Version).SequenceEqual([2, 1]) && (await api.GetDefinitionAsync(definition.Id)).Version == 1,
+        "Verze klíče a detail původní definice");
     Check((await api.GetDefinitionsAsync(0, 10000)).Count(d => d.Key == key) == 2, "Publikace vytváří druhou hlavní verzi");
     Check((await api.GetInstanceAsync(instance.Id)).DefinitionId == definition.Id, "Publikace zachovává původní běžící verzi");
     await api.SubmitTaskFormAsync(task.Id, new Dictionary<string, Variable>());
+    Check(await api.GetStateAsync(instance.Id) is { Status: ProcessStatus.Completed, Instance: null, CandidateActions.Count: 0 },
+        "Po dokončení zůstává historie bez běhových akcí");
+    Check((await api.ExecuteActionAsync(form)).Outcome == ActionOutcome.Stale, "Opakované odeslání po dokončení se neprovede");
     Check((await api.GetHistoryAsync(instance.Id)).State == "COMPLETED", "Odeslání formuláře dokončí proces");
     Check((await api.GetActivityHistoryAsync(instance.Id)).Any(a => a.ActivityId == "wait"), "Dokončená úloha zůstává v historii aktivit");
     Check((await api.GetProcessHistoryAsync(0, 10000)).Any(p => p.Id == instance.Id), "Dokončená instance je v přehledu historie");
@@ -93,6 +120,9 @@ try
 """, "<signal id=\"sig\" name=\"" + key + "_signal\"/>");
     var signal1 = await Start(signal); var signal2 = await Start(signal);
     var subscription = (await api.GetSubscriptionsAsync(signal1.Id)).Single();
+    var signalAction = (await api.GetStateAsync(signal1.Id)).CandidateActions.Single();
+    Check(signalAction.Kind == ActionKind.SendSignal && signalAction.ExecutionId == subscription.ExecutionId,
+        "Akce signálu zná cílovou větev");
     await api.SendSignalAsync(subscription.EventName!, subscription.ExecutionId, new Dictionary<string, Variable> { ["result"] = Variable.String("ok") });
     Check((await api.GetHistoryAsync(signal1.Id)).State == "COMPLETED" && (await api.GetInstanceAsync(signal2.Id)).Id == signal2.Id, "Signál míří pouze na vybranou větev procesu");
 
@@ -113,8 +143,12 @@ try
 """);
     var parallelInstance = await Start(parallel);
     var branches = await api.GetExecutionsAsync(parallelInstance.Id);
+    var receivers = (await api.GetStateAsync(parallelInstance.Id)).CandidateActions;
+    Check(receivers.Count == 2 && receivers.All(a => a.Kind == ActionKind.TriggerReceiveTask) &&
+        receivers.Select(a => a.TargetId).Distinct().Count() == 2, "Snímek rozlišuje obě přijímací větve");
     Check(branches.Count(e => e.ActivityId is "left" or "right") == 2, "Paralelní přijímací aktivity mají různá ID větví");
-    await api.TriggerExecutionAsync(branches.Single(e => e.ActivityId == "left").Id);
+    Check((await api.ExecuteActionAsync(receivers.Single(a => a.ActivityId == "left"))).Outcome == ActionOutcome.Applied,
+        "Přijímací větev lze spustit přímo z návrhu");
     Check((await api.GetExecutionsAsync(parallelInstance.Id)).Any(e => e.ActivityId == "right"), "Spuštění jedné přijímací větve zachovává druhou");
     await api.TriggerExecutionAsync(branches.Single(e => e.ActivityId == "right").Id);
     Check((await api.GetHistoryAsync(parallelInstance.Id)).State == "COMPLETED", "Paralelní přijímací větve se spojí a dokončí");
@@ -123,6 +157,8 @@ try
 <startEvent id="start"/><sequenceFlow id="a" sourceRef="start" targetRef="wait"/><intermediateCatchEvent id="wait"><timerEventDefinition><timeDuration>P1D</timeDuration></timerEventDefinition></intermediateCatchEvent><sequenceFlow id="b" sourceRef="wait" targetRef="end"/><endEvent id="end"/>
 """);
     var timed = await Start(timer);
+    Check(await api.GetStateAsync(timed.Id) is { Status: ProcessStatus.Waiting, Jobs.Count: 1, CandidateActions.Count: 0 },
+        "Časovač se rozpozná jako čekání bez návrhu předčasného spuštění");
     var job = (await api.GetJobsAsync(timed.Id)).Single();
     await api.SetJobRetriesAsync(job.Id, 5); Check((await api.GetJobsAsync(timed.Id)).Single().Retries == 5, "Počet opakování úlohy enginu je uložen");
     await api.ExecuteJobAsync(job.Id); Check((await api.GetHistoryAsync(timed.Id)).State == "COMPLETED", "Ruční spuštění časovače dokončí proces");
@@ -132,8 +168,23 @@ try
 """);
     var workerInstance = await Start(external);
     var work = (await api.GetExternalTasksAsync(workerInstance.Id)).Single();
+    var contender = new ProcessActor("second-worker");
+    var candidate = (await api.GetStateAsync(workerInstance.Id, contender)).CandidateActions.Single();
     await api.LockExternalTaskAsync(work.Id, key, 60000);
+    Check((await api.GetExternalTaskAsync(work.Id)).LockExpirationTime != null &&
+        (await api.GetStateAsync(workerInstance.Id, contender)).CandidateActions.Count == 0,
+        "Druhý pracovník vidí zámek a nedostává návrh dokončení");
+    Check((await api.ExecuteActionAsync(candidate, actor: contender)).Outcome == ActionOutcome.Stale &&
+        (await api.GetExternalTaskAsync(work.Id)).WorkerId == key, "Konkurent nepřepíše zámek po změně stavu");
+    var owner = new ProcessActor(key, LockedTask: await api.GetExternalTaskAsync(work.Id));
+    var completion = (await api.GetStateAsync(workerInstance.Id, owner)).CandidateActions.Single();
+    Check(completion.Kind == ActionKind.CompleteExternal &&
+        (await api.ExecuteActionAsync(completion, actor: contender)).Outcome == ActionOutcome.Stale,
+        "Kandidáta vlastníka nelze dokončit pod jiným pracovníkem");
     await api.FailExternalTaskAsync(work.Id, key, "Testovací chyba", 0, 0);
+    Check(await api.GetStateAsync(workerInstance.Id, owner) is { Incidents.Count: 1, CandidateActions.Count: 0 } &&
+        (await api.FetchAndLockAsync(key, [new("audit", ProcessInstanceId: workerInstance.Id)])).Count == 0,
+        "Vyčerpané pokusy a incident zablokují další převzetí");
     Check((await api.GetIncidentsAsync(workerInstance.Id)).Any(), "Vyčerpání pokusů externí úlohy vytváří incident");
     await api.SetExternalTaskRetriesAsync(work.Id, 2);
     Check(!(await api.GetIncidentsAsync(workerInstance.Id)).Any(), "Obnovení počtu pokusů vyřeší externí incident");
@@ -149,6 +200,7 @@ try
     await api.CompleteExternalTaskAsync(work.Id, key);
     Check((await api.GetHistoryAsync(workerInstance.Id)).State == "COMPLETED", "Externí úloha je obnovena a dokončena");
     await api.CancelAsync(signal2.Id, "Zrušení v integračním testu");
+    Check((await api.GetStateAsync(signal2.Id)).Status == ProcessStatus.Terminated, "Zrušení je odlišeno od dokončení i ve snímku");
     Check((await api.GetHistoryAsync(signal2.Id)).DeleteReason == "Zrušení v integračním testu", "Historie zachovává zadaný důvod zrušení");
     Check((await api.GetHistoryAsync(signal2.Id)).State == "EXTERNALLY_TERMINATED", "Zrušení je zaznamenáno odlišně od dokončení");
     var nested = await Deploy(key + "_nested", """
@@ -164,10 +216,19 @@ try
         modifications = new Dictionary<string, Variable> { ["shadowed"] = Variable.String("branch") }
     })) response.EnsureSuccessStatusCode();
     var nestedLocked = await api.FetchAndLockAsync(key, [new("nested_audit", ProcessInstanceId: nestedInstance.Id)]);
+    Check((await api.GetExternalTaskVariablesAsync(nestedWork.Id, key))["shadowed"].Value.GetString() == "branch",
+        "Vlastník zámku čte překrytou hodnotu přes detail úlohy");
     Check(nestedLocked.Single().Variables!["shadowed"].Value.GetString() == "branch", "Lokální hodnota v podprocesu překrývá rodičovskou");
     Check((await api.GetVariablesAsync(nestedInstance.Id))["shadowed"].Value.GetString() == "root", "Adresní načtení nemění rodičovské hodnoty");
     var general = await api.FetchAndLockAsync(key, [new("audit")]);
     Check(general.Any(t => t.ProcessInstanceId == otherWorkerInstance.Id), "Obecný odběr bez ID instance zůstává funkční");
+    var fetched = general.Single(t => t.ProcessInstanceId == otherWorkerInstance.Id);
+    var subscriber = new ProcessActor(key, LockedTask: fetched);
+    var finish = (await api.GetStateAsync(otherWorkerInstance.Id, subscriber)).CandidateActions.Single();
+    await api.FailExternalTaskAsync(fetched.Id, key, "Prodleva", 2, 60000);
+    Check((await api.GetStateAsync(otherWorkerInstance.Id, subscriber)).CandidateActions.Count == 0 &&
+        (await api.ExecuteActionAsync(finish, actor: subscriber)).Outcome == ActionOutcome.Stale,
+        "Při prodlevě po chybě nelze pokračovat se starým zámkem ani pod stejným workerId");
     var bundleKey = key + "_bundle";
     var bundle = new Dictionary<string, byte[]>
     {
@@ -180,6 +241,8 @@ try
     };
     var bundleSource = await api.DeployResourcesAsync(key + " bundle", bundle, "audit-tenant"); deployments.Add((api, bundleSource.Id));
     var bundleDefinition = (await api.GetDefinitionsAsync(0, 10000)).Single(d => d.Key == bundleKey);
+    Check((await api.GetVersionsAsync(bundleKey)).Count == 0 &&
+        (await api.GetVersionsAsync(bundleKey, "audit-tenant")).Single().Id == bundleDefinition.Id, "Verze jsou oddělené podle tenantu");
     var bundleDraft = await SandboxWorkspace.ImportAsync(api, bundleDefinition, folder);
     var bundleTarget = await SandboxWorkspace.DeployAsync(target, bundleDraft, default); deployments.Add((target, bundleTarget.Id));
     var resources = await target.GetDeploymentResourcesAsync(bundleTarget.Id);

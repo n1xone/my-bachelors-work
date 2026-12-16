@@ -59,7 +59,12 @@ public sealed record UserTask(
     string? Name,
     string TaskDefinitionKey,
     string ProcessInstanceId,
-    string? Assignee);
+    string? Assignee)
+{
+    public bool Suspended { get; init; }
+    public string? DelegationState { get; init; }
+    public string? FormKey { get; init; }
+}
 
 public sealed record ExternalTask(
     string Id,
@@ -70,7 +75,11 @@ public sealed record ExternalTask(
     int? Retries,
     string? ErrorMessage,
     Dictionary<string, Variable>? Variables,
-    string? ExecutionId = null);
+    string? ExecutionId = null)
+{
+    public bool Suspended { get; init; }
+    public string? LockExpirationTime { get; init; }
+}
 
 public sealed record TopicSubscription(
     string TopicName,

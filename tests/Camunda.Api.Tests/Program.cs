@@ -50,7 +50,7 @@ using (var startupCancellation = new CancellationTokenSource())
 
 var handler = new Stub();
 using var http = new HttpClient(handler) { BaseAddress = new Uri("http://engine.test/engine-rest/") };
-ICamundaClient api = new CamundaClient(http);
+IProcessClient api = new CamundaClient(http);
 handler.Response = """{"id":"p1","definitionId":"arbitrary:1:1","businessKey":"business","ended":false,"suspended":false}""";
 await api.StartAsync("arbitrary key +&", new Dictionary<string, Variable>
 {
@@ -277,6 +277,7 @@ try
     CamundaConnections.EnsureSeparate("http://localhost:8080/engine-rest/");
 }
 finally { if (Directory.Exists(importRoot)) Directory.Delete(importRoot, true); }
+await StateTests.RunAsync(Check);
 Console.WriteLine($"{count} kontrol úspěšně dokončeno.");
 
 sealed class Stub : HttpMessageHandler

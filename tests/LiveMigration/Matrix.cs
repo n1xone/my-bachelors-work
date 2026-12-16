@@ -3,7 +3,7 @@ using Bakalarka.ConsoleApp;
 
 internal static class Matrix
 {
-    public static async Task Run(ICamundaClient api)
+    public static async Task Run(IProcessClient api)
     {
         var count = 0;
         void Check(bool ok, string label) { if (!ok) throw new Exception(label); Console.WriteLine("ÚSPĚCH: " + label); count++; }

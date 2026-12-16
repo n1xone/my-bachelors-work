@@ -1,11 +1,13 @@
 using System.Net.Http.Json;
+using System.Net.Http.Headers;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace Camunda.Api;
 
 /// <summary>HTTP klient pro Camunda 7 REST. Volajici nastavi HttpClient, adresu, prihlaseni a casovy limit.</summary>
-public sealed partial class CamundaClient : ICamundaClient
+public sealed partial class CamundaClient : IProcessClient
 {
     private readonly HttpClient http;
 
@@ -23,6 +25,16 @@ public sealed partial class CamundaClient : ICamundaClient
             !address.AbsolutePath.EndsWith('/') || address.Query.Length != 0 || address.Fragment.Length != 0)
             throw new ArgumentException("HttpClient.BaseAddress musí být adresa HTTP(S) Camundy zakončená lomítkem, bez parametrů a fragmentu.", nameof(http));
         this.http = http;
+    }
+
+    /// <summary>Pomocná konfigurace připojení. Vrácený HttpClient vlastní a uvolní volající.</summary>
+    public static HttpClient CreateHttpClient(string address, string? username = null, string? password = null)
+    {
+        var client = new HttpClient { BaseAddress = new Uri(address.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(30) };
+        if (!string.IsNullOrEmpty(username))
+            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
+                Convert.ToBase64String(Encoding.UTF8.GetBytes(username + ":" + password)));
+        return client;
     }
 
     private static string E(string value)
@@ -255,42 +267,16 @@ public sealed partial class CamundaClient : ICamundaClient
                 foreach (var task in candidates)
                 {
                     if (locked.Count == maxTasks) break;
+                    if (task.ProcessInstanceId != topic.ProcessInstanceId || task.TopicName != topic.TopicName ||
+                        task.Suspended || task.Retries <= 0 || IsLocked(task) != false) continue;
                     try { await LockExternalTaskAsync(task.Id, workerId, topic.LockDuration, ct); }
                     catch (CamundaException ex) when (ex.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.NotFound or System.Net.HttpStatusCode.Conflict) { continue; }
-                    Dictionary<string, Variable> variables;
-                    try
-                    {
-                        variables = await GetVariablesAsync(task.ProcessInstanceId, ct);
-                        if (task.ExecutionId is not null)
-                        {
-                            string[]? FindScopes(ActivityInstance node, string[] parents)
-                            {
-                                var scopes = parents.Concat(node.ExecutionIds ?? []).Distinct().ToArray();
-                                if ((node.ExecutionIds ?? []).Contains(task.ExecutionId)) return scopes;
-                                foreach (var child in node.ChildActivityInstances)
-                                {
-                                    var found = FindScopes(child, scopes);
-                                    if (found is not null) return found;
-                                }
-                                return null;
-                            }
-                            var tree = await GetActivitiesAsync(task.ProcessInstanceId, ct);
-                            var scopes = FindScopes(tree, []) ?? [task.ExecutionId];
-                            foreach (var scope in scopes.Where(id => id != task.ProcessInstanceId))
-                            {
-                                var local = await SendAsync<Dictionary<string, Variable>>(HttpMethod.Get,
-                                    $"execution/{E(scope)}/localVariables?deserializeValues=false", null, ct);
-                                foreach (var pair in local) variables[pair.Key] = pair.Value;
-                            }
-                        }
-                    }
-                    catch
-                    {
-                        try { await SendAsync(HttpMethod.Post, $"external-task/{E(task.Id)}/unlock", null, CancellationToken.None); }
-                        catch (HttpRequestException) { /* Lock expires even if the engine cannot release it now. */ }
-                        throw;
-                    }
-                    locked.Add(task with { WorkerId = workerId, Variables = variables });
+                    // Po chybě čtení necháme zámek vypršet. Unlock neověřuje vlastníka
+                    // a po vypršení krátkého zámku by mohl uvolnit úlohu jiného pracovníka.
+                    var variables = await ReadScopedVariablesAsync(task, ct);
+                    var acquired = await GetExternalTaskAsync(task.Id, ct);
+                    if (acquired.WorkerId == workerId && IsLocked(acquired) == true)
+                        locked.Add(acquired with { Variables = variables });
                 }
             }
             return locked;

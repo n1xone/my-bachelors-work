@@ -2,6 +2,20 @@
 
 Bakalářský projekt v C# / .NET 10: desktopová aplikace Avalonia, vizuální editor BPMN v prohlížeči a samostatně použitelná knihovna `Camunda.Api` pro REST API Camundy 7. Rozhraní, nápověda a dokumentace projektu jsou česky. Technické identifikátory, příkazy a názvy z externích procesů se nepřekládají; podrobnosti chyb serveru se zachovávají v původním znění.
 
+## Programové řízení bez GUI
+
+Knihovna poskytuje společné rozhraní `IProcessClient` pro desktop, CLI i samostatnou aplikaci. Metoda `GetStateAsync` spojuje stav instance s aktivními prvky, úlohami a návrhy akcí. Metoda `ExecuteActionAsync` před zápisem znovu ověří vybranou akci. Rozhodnutí, kterou akci provést a s jakými daty, patří klientovi. [Architektura, smlouva API a příklady v C#](API.md).
+
+Pro samostatnou ukázku stačí .NET 10 SDK a Docker s Compose. Příkazy spusťte z kořene projektu.
+
+```bash
+docker compose -f docker-compose.sandbox.yml up -d
+curl -fsS --retry 30 --retry-all-errors --retry-delay 2 http://127.0.0.1:18080/engine-rest/version
+dotnet run --project demo/ProcessClient -- all
+```
+
+Klient nasadí dvě ukázkové BPMN do tenantu `api-demo` v testovací Camundě. Sám spustí a vyhodnotí čtyři instance. Očekávaný výsledek je `Hotovo. Ověřených scénářů: 4.` Jednotlivé varianty lze vybrat argumentem `new`, `existing`, `approve` nebo `reject`. Externí služby jsou simulované. [Krátký scénář obhajoby v ruštině](DEMO_GUIDE.md).
+
 ## Spuštění
 
 Potřebujete .NET 10 SDK, grafické prostředí a pro sestavení editoru Node.js s npm. Pro automatické spuštění testovací Camundy musí být nainstalovaný a spuštěný Docker s Compose.
@@ -59,6 +73,7 @@ dotnet run -- menu            # hlavní Camunda
 dotnet run -- sandbox menu    # testovací Camunda
 dotnet run -- help            # všechny příkazy a parametry
 dotnet run -- watch           # průběžné sledování změn
+dotnet run -- sandbox state ID # stav a návrhy akcí jedné testovací instance v JSON
 dotnet run -- demo            # scénáře na připojené Camundě
 dotnet run -- visualize models/order-approval.bpmn
 ```
@@ -82,7 +97,8 @@ Mapování aktivit ověřuje Camunda. Odstranění aktuálního kroku vyžaduje 
 | `Program.cs` | Spuštění desktopu, připojení a příkazy CLI |
 | `Desktop/` | Nativní okno, tlačítka, formuláře a propojení s webovým editorem |
 | `BpmnEditor/`, `BpmnEditorHost.cs` | Vizuální editor, české překlady a místní HTTP server |
-| `src/Camunda.Api/` | Veřejné rozhraní, typy a REST klient |
+| `src/Camunda.Api/` | Veřejné rozhraní, model, snímek stavu, akce a REST klient |
+| `demo/ProcessClient/` | Samostatná aplikace C# s obsluhou ukázkových procesů |
 | `Console/InteractiveConsole*.cs` | Sdílené postupy pro desktop a terminál |
 | `Console/SandboxWorkspace.cs`, `Console/SandboxEngine.cs` | Import, publikace a spuštění testovací Camundy |
 | `Console/LiveUpdateRecovery.cs` | Obnova rozpracované aktualizace |
@@ -110,7 +126,7 @@ Kompletní opakovatelné ověření (vyžaduje .NET, npm, Python 3, Docker a Chr
 python3 tests/run_all.py
 ```
 
-Příkaz sestaví projekt, ověří lokalizaci, spustí všechny níže uvedené sady i prohlížeč, vytvoří dva dočasné kontejnery na volných místních portech a nakonec je odstraní. Existující hlavní ani testovací server nezastavuje. Protokoly a `souhrn.json` uloží do `.test-results/`. Cestu k prohlížeči lze určit proměnnou `CHROMIUM_PATH`; obraz Camundy pomocí `CAMUNDA_TEST_IMAGE`. Nejde o test libovolné produkční integrace.
+Příkaz sestaví projekt i samostatného klienta, ověří lokalizaci, spustí všechny níže uvedené sady i prohlížeč, vytvoří dva dočasné kontejnery na volných místních portech a nakonec je odstraní. Sada `tests/process_client.py` na dočasném serveru ověřuje také větvení, chybějící obsluhu, časovač a mez počtu akcí. Existující hlavní ani testovací server nezastavuje. Protokoly a `souhrn.json` uloží do `.test-results/`. Cestu k prohlížeči lze určit proměnnou `CHROMIUM_PATH`, obraz Camundy pomocí `CAMUNDA_TEST_IMAGE`.
 
 Bez běžící Camundy:
 
@@ -151,7 +167,9 @@ Dokumentace: [REST API Camundy 7](https://docs.camunda.org/manual/7.24/reference
 
 ## Příprava obhajoby
 
-Podrobný postup v ruštině je v [DEMO_GUIDE.md](DEMO_GUIDE.md). Pro existující hlavní kontejner a kontrolu REST:
+[Průvodce obhajobou v ruštině](DEFENSE_GUIDE_RU.md) vysvětluje zdrojový kód, průchod jedné operace až do enginu a 25 otázek s odpověďmi v češtině i ruštině. [Osmiminutová ukázka](DEMO_GUIDE.md) využívá testovací Camundu na portu 18080.
+
+Pro samostatnou rozšířenou ruční ukázku s existujícím hlavním kontejnerem a kontrolou REST použijte následující příkazy.
 
 ```bash
 docker start camunda7

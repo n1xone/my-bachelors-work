@@ -43,6 +43,7 @@ internal static class EntryPoint
             start <processKey> [variables.json|-] [businessKey]
             instances [processKey|-] [offset] [limit]
             instance <instanceId>
+            state <instanceId>                 (stav a kandidátní akce bez hodnot proměnných)
             activities <instanceId>
             variables <instanceId>
             set-variables <instanceId> <variables.json>
@@ -112,7 +113,7 @@ internal static class EntryPoint
             if (sandboxMode) CamundaConnections.EnsureSeparate(CamundaConnections.MainAddress);
 
             var http = CreateHttpClient(url);
-            ICamundaClient api = new CamundaClient(http);
+            IProcessClient api = new CamundaClient(http);
             string Arg(int index) => index < args.Length ? args[index] : throw new ArgumentException($"Chybí argument {index}; viz help.");
             int Number(int index, int fallback) => index < args.Length ? int.Parse(args[index]) : fallback;
             async Task<Dictionary<string, Variable>?> Vars(int index)
@@ -196,6 +197,10 @@ internal static class EntryPoint
 
                 case "instance":
                     Print(await api.GetInstanceAsync(Arg(1), ct));
+                    break;
+
+                case "state":
+                    Print(await api.GetStateAsync(Arg(1), includeDetails: false, ct: ct));
                     break;
 
                 case "activities":

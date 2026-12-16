@@ -8,8 +8,10 @@ AUDIT_TARGET_URL=http://127.0.0.1:28081/engine-rest/ \
 dotnet run --project tests/Engine.Tests
 ```
 
-Sada obsahuje **44 kontrol**:
+Sada obsahuje **74 kontrol**.
 
+- Souhrnný stav, vazby na model, detaily úloh a proměnných, oddělení verzí podle tenantu a chybějící instance.
+- Zastaralá akce po přiřazení, pozastavení nebo dokončení, cizí zámek, vyčerpané pokusy, prodleva po chybě a samostatné cíle paralelních větví.
 - Zápis a čtení String, Boolean, Integer, Long, Double, null, Date, JSON, serializovaného Object a souboru; metadata, obsah a odstranění proměnných.
 - Spuštění konkrétní definice, pozastavení/obnovení, převzetí/uvolnění úlohy, formulářové proměnné, odeslání formuláře a historie procesu i aktivit.
 - Odmítnutí odstranění nasazení s běžící instancí bez kaskádního mazání.

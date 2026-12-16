@@ -1,4 +1,3 @@
-using System.Net;
 using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
@@ -9,24 +8,19 @@ internal sealed partial class InteractiveConsole
     {
         while (true)
         {
-            ProcessInstance process;
-
-            try
+            var state = await api.GetStateAsync(id, includeDetails: false, ct: ct);
+            if (state.Instance is not { } process)
             {
-                process = await api.GetInstanceAsync(id, ct);
-            }
-            catch (CamundaException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
-            {
-                ui.Success("Instance již není aktivní. Ověřuji historii.");
-                await ShowHistoryAsync(id, ct);
+                ui.Success("Instance již není aktivní. Zobrazuji historii.");
+                await ShowHistoryAsync(id, ct, state.History);
                 return;
             }
 
-            var tasks = await Pagination.ReadAllAsync((offset, limit) => api.GetTasksAsync(id, offset, limit, ct));
-            var external = await Pagination.ReadAllAsync((offset, limit) => api.GetExternalTasksAsync(id, offset, limit, ct));
-            var events = await Pagination.ReadAllAsync((offset, limit) => api.GetSubscriptionsAsync(id, offset, limit, ct));
-            var incidents = await Pagination.ReadAllAsync((offset, limit) => api.GetIncidentsAsync(id, offset, limit, ct));
-            var children = await Pagination.ReadAllAsync((offset, limit) => api.GetChildInstancesAsync(id, offset, limit, ct));
+            var tasks = state.UserTasks;
+            var external = state.ExternalTasks;
+            var events = state.Subscriptions;
+            var incidents = state.Incidents;
+            var children = state.ChildInstances;
             ui.Heading(DefinitionName(process.DefinitionId));
             ui.Field("Instance", id);
             ui.Field("Označení", process.BusinessKey);

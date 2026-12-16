@@ -4,7 +4,7 @@ using Bakalarka.ConsoleApp;
 
 internal static class Batch
 {
-    public static async Task Run(ICamundaClient api)
+    public static async Task Run(IProcessClient api)
     {
         var key = "migration_batch_" + Guid.NewGuid().ToString("N");
         var folder = Path.Combine(Path.GetTempPath(), key);

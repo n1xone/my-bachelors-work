@@ -1,6 +1,5 @@
 using System.Globalization;
 using System.Text.Json;
-using System.Xml.Linq;
 using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
@@ -189,21 +188,8 @@ internal sealed class VariableEditor(Terminal ui)
     }
 
     public static IReadOnlyList<InputField> ReadBpmnFields(string xml, string? activityId, string? processKey = null)
-    {
-        XNamespace bpmn = "http://www.omg.org/spec/BPMN/20100524/MODEL";
-        XNamespace camunda = "http://camunda.org/schema/1.0/bpmn";
-        var document = XDocument.Parse(xml);
-        var scope = processKey is null ? document.Root! : document.Descendants(bpmn + "process")
-            .Single(e => (string?)e.Attribute("id") == processKey);
-        var starts = scope.Name == bpmn + "process" ? scope.Elements(bpmn + "startEvent") : scope.Descendants(bpmn + "startEvent");
-        var activity = activityId is null ? starts.FirstOrDefault()
-            : scope.Descendants().FirstOrDefault(e => (string?)e.Attribute("id") == activityId);
-
-        return activity?.Descendants(camunda + "formField").Select(f => new InputField(
-            (string)f.Attribute("id")!, (string?)f.Attribute("label") ?? (string)f.Attribute("id")!,
-            (string?)f.Attribute("type") is "enum" ? "String" : (string?)f.Attribute("type") ?? "String",
-            (string?)f.Attribute("defaultValue"),
-            string.Join(", ", f.Elements(camunda + "value").Select(v => $"{v.Attribute("id")?.Value}: {v.Attribute("name")?.Value}"))))
-            .ToArray() ?? [];
-    }
+        => BpmnModel.ReadFields(xml, activityId, processKey)
+            .Select(f => new InputField(f.Id, f.Label, f.Type == "enum" ? "String" : f.Type, f.DefaultValue,
+                string.Join(", ", f.Options.Select(v => $"{v.Id}: {v.Name}"))))
+            .ToArray();
 }

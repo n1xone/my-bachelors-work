@@ -1,5 +1,4 @@
-using System.Net.Http.Headers;
-using System.Text;
+using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
 
@@ -22,12 +21,8 @@ internal static class CamundaConnections
 
     public static HttpClient Create(string address)
     {
-        var client = new HttpClient { BaseAddress = new Uri(address.TrimEnd('/') + "/"), Timeout = TimeSpan.FromSeconds(30) };
-        var prefix = client.BaseAddress == new Uri(SandboxAddress) ? "CAMUNDA_SANDBOX_" : "CAMUNDA_";
-        var username = Environment.GetEnvironmentVariable(prefix + "USERNAME");
-        if (!string.IsNullOrEmpty(username))
-            client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Basic",
-                Convert.ToBase64String(Encoding.UTF8.GetBytes(username + ":" + Environment.GetEnvironmentVariable(prefix + "PASSWORD"))));
-        return client;
+        var prefix = new Uri(address.TrimEnd('/') + "/") == new Uri(SandboxAddress) ? "CAMUNDA_SANDBOX_" : "CAMUNDA_";
+        return CamundaClient.CreateHttpClient(address, Environment.GetEnvironmentVariable(prefix + "USERNAME"),
+            Environment.GetEnvironmentVariable(prefix + "PASSWORD"));
     }
 }

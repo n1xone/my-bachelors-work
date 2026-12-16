@@ -3,8 +3,8 @@ using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
 
-/// <summary>Navigace a akce aplikace. Pristup k enginu probiha pres ICamundaClient.</summary>
-internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui, bool sandboxMode = false, ICamundaClient? sourceApi = null)
+/// <summary>Navigace a akce aplikace. Přístup k enginu probíhá přes IProcessClient.</summary>
+internal sealed partial class InteractiveConsole(IProcessClient api, Terminal ui, bool sandboxMode = false, ICamundaClient? sourceApi = null)
 {
     private CancellationToken shutdown;
 
@@ -305,9 +305,9 @@ internal sealed partial class InteractiveConsole(ICamundaClient api, Terminal ui
         }
     }
 
-    private async Task ShowHistoryAsync(string id, CancellationToken ct)
+    private async Task ShowHistoryAsync(string id, CancellationToken ct, HistoricProcess? history = null)
     {
-        var history = await api.GetHistoryAsync(id, ct);
+        history ??= await api.GetHistoryAsync(id, ct);
         ui.Heading("Historie instance");
         ui.Field("Proces", DefinitionName(history.ProcessDefinitionId));
         ui.Field("ID", id);
