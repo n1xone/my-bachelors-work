@@ -11,7 +11,7 @@ internal sealed record InputField(
     string? Default = null,
     string? Hint = null);
 
-/// <summary>Typovany vstup z terminalu. Prednost maji metadata BPMN formulare; napovedy prikladu jsou oddelene.</summary>
+/// <summary>Převod vstupu na typované proměnné podle metadat formuláře BPMN.</summary>
 internal sealed class VariableEditor(Terminal ui)
 {
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
@@ -76,7 +76,10 @@ internal sealed class VariableEditor(Terminal ui)
     {
         while (true)
         {
-            var shown = IsSensitive(field.Name) && suggestion is not null ? "••••" : Terminal.Short(suggestion);
+            var display = field.Type.Equals("File", StringComparison.OrdinalIgnoreCase) && suggestion is not null && Path.IsPathFullyQualified(suggestion)
+                ? Path.GetRelativePath(Environment.CurrentDirectory, suggestion)
+                : suggestion;
+            var shown = IsSensitive(field.Name) && suggestion is not null ? "••••" : Terminal.Short(display);
             var raw = await ui.Ask($"{field.Label} [{field.Name}, {field.Type}] ({shown})", ct);
 
             if (raw.Length == 0)
@@ -92,7 +95,14 @@ internal sealed class VariableEditor(Terminal ui)
             }
             catch (Exception ex) when (ex is FormatException or OverflowException or JsonException or ArgumentException or IOException or UnauthorizedAccessException)
             {
-                ui.Line("  Neplatný formát. " + ex.Message);
+                var message = ex is FormatException ? field.Type.ToLowerInvariant() switch
+                {
+                    "integer" or "long" => "Zadejte celé číslo.",
+                    "double" => "Zadejte číslo s desetinnou čárkou nebo tečkou.",
+                    "date" => "Zadejte datum ve tvaru d.M.rrrr nebo ve formátu ISO 8601.",
+                    _ => ex.Message
+                } : Terminal.ErrorMessage(ex);
+                ui.Line("  " + message);
             }
         }
     }
@@ -138,7 +148,7 @@ internal sealed class VariableEditor(Terminal ui)
 
     private static string FormatDate(string value)
     {
-        // Datum v protokolu Camundy pouziva posun bez dvojtecky, napr. +0000.
+        // Camunda očekává časový posun bez dvojtečky, například +0000.
         var czechDate = CultureInfo.GetCultureInfo("cs-CZ");
 
         if (!DateTimeOffset.TryParseExact(value, ["d.M.yyyy", "dd.MM.yyyy"], czechDate,

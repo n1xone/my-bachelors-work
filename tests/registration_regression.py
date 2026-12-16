@@ -61,9 +61,10 @@ try:
         variables = call('GET', 'process-instance/' + instance + '/variables')
         assert variables['isValidRegistration']['value'] is valid
         if not valid:
-            assert variables['validationErrors']['value']
+            errors = variables['validationErrors']['value']
+            assert 'Jméno smí obsahovat' in errors and 'Zadejte platnou e-mailovou adresu.' in errors
             assert call('GET', 'task', params={'processInstanceId': instance})[0]['taskDefinitionKey'] == 'reg'
-            print('PASS Neplatná registrace se vrátí do formuláře s chybami.')
+            print('ÚSPĚCH: Neplatná registrace se vrátí do formuláře s chybami.')
             continue
         call('POST', 'message', json={'messageName': 'approve_user', 'processInstanceId': instance})
         tasks = call('GET', 'external-task', params={'processInstanceId': instance})
@@ -75,8 +76,8 @@ try:
         assert result['taskDefinitionKey'] == 'show_results'
         call('POST', 'task/' + result['id'] + '/complete', json={})
         assert call('GET', 'history/process-instance/' + instance)['state'] == 'COMPLETED'
-        print('PASS Proces sám ověří platnou registraci.')
-        print('PASS Výsledek se zobrazí až po dokončení obou větví.')
+        print('ÚSPĚCH: Proces sám ověří platnou registraci.')
+        print('ÚSPĚCH: Výsledek se zobrazí až po dokončení obou větví.')
 finally:
     for instance in call('GET', 'process-instance', params={'processDefinitionKey': key}):
         call('DELETE', 'process-instance/' + instance['id'])

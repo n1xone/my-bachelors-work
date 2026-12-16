@@ -18,12 +18,11 @@ internal sealed record Scenario(string Name, string Key, string File, string Exp
                 var history = await Pagination.ReadAllAsync((o, n) => api.GetActivityHistoryAsync(instance.Id, o, n, ct));
                 var ends = history.Where(h => endIds.Contains(h.ActivityId) && h.EndTime != null && !h.Canceled)
                     .Select(h => h.ActivityId).ToArray();
-                Console.WriteLine($"  COMPLETED | konec {string.Join(", ", ends)}");
+                Console.WriteLine($"  Dokončeno | koncová událost {string.Join(", ", ends)}");
                 if (!ends.Contains(ExpectedEnd)) throw new InvalidOperationException($"Očekáván konec {ExpectedEnd}.");
                 return 0;
             }
-            Console.WriteLine($"  {state.Status} | " + string.Join(", ", state.CandidateActions.Select(a =>
-                $"{a.Kind} {a.Name ?? a.ActivityId}")));
+            Console.WriteLine($"  {StatusText(state.Status)} | " + string.Join(", ", state.CandidateActions.Select(ActionText)));
             if (state.Incidents.Count > 0)
                 throw new InvalidOperationException("Incidenty: " + string.Join(", ", state.Incidents.Select(i => i.Id)));
             if (state.Instance?.DefinitionId != instance.DefinitionId)
@@ -42,11 +41,43 @@ internal sealed record Scenario(string Name, string Key, string File, string Exp
 
             var inputs = await InputsAsync(api, action, actor, ct);
             var result = await api.ExecuteActionAsync(action, inputs, actor, ct: ct);
-            Console.WriteLine($"  {action.Kind} {action.Name ?? action.ActivityId} ({action.TargetId}) → {result.Outcome}");
+            var outcome = result.Outcome switch
+            {
+                ActionOutcome.Applied => "provedeno",
+                ActionOutcome.Stale => "stav se mezitím změnil",
+                ActionOutcome.Rejected => "odmítnuto",
+                _ => "výsledek nelze ověřit"
+            };
+            Console.WriteLine($"  {ActionText(action)} ({action.TargetId}) → {outcome}");
             if (result.Outcome != ActionOutcome.Applied)
                 throw new InvalidOperationException($"Akce nepotvrzena ({result.StatusCode}). Ověřte stav instance {instance.Id}.");
             actor = actor with { LockedTask = result.LockedTask };
         }
+    }
+
+    private static string StatusText(ProcessStatus status) => status switch
+    {
+        ProcessStatus.Active => "Probíhá",
+        ProcessStatus.Waiting => "Čeká",
+        ProcessStatus.Suspended => "Pozastaveno",
+        ProcessStatus.Completed => "Dokončeno",
+        ProcessStatus.Terminated => "Ukončeno",
+        _ => "Neznámý stav"
+    };
+
+    private static string ActionText(ProcessAction action)
+    {
+        var label = action.Kind switch
+        {
+            ActionKind.SubmitForm => "Odeslat formulář",
+            ActionKind.LockExternal => "Zamknout externí úlohu",
+            ActionKind.CompleteExternal => "Dokončit externí úlohu",
+            ActionKind.CorrelateMessage => "Doručit zprávu",
+            ActionKind.SendSignal => "Odeslat signál",
+            ActionKind.TriggerReceiveTask => "Aktivovat přijímací úlohu",
+            _ => "Neznámá akce"
+        };
+        return $"{label} {action.Name ?? action.ActivityId}";
     }
 
     private bool Supports(ProcessAction action) => (Key, action.Kind) switch

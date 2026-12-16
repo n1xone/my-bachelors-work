@@ -12,35 +12,23 @@
   <bpmn2:itemDefinition id="_registraceTask_NotCompletedReassignInputXItem" structureRef="Object" />
   <bpmn2:itemDefinition id="_registraceTask_NotStartedNotifyInputXItem" structureRef="Object" />
   <bpmn2:itemDefinition id="_registraceTask_NotCompletedNotifyInputXItem" structureRef="Object" />
-  <bpmn2:collaboration id="_CC60693B-B2AC-41C8-9EA0-F273E17A53B6" name="Default Collaboration">
-    <bpmn2:participant id="_CC2899D3-E9D4-4FB8-845E-48777FD0D822" name="Pool Participant" processRef="prace_1" />
+  <bpmn2:collaboration id="_CC60693B-B2AC-41C8-9EA0-F273E17A53B6" name="Registrace uživatele">
+    <bpmn2:participant id="_CC2899D3-E9D4-4FB8-845E-48777FD0D822" name="Registrační služba" processRef="prace_1" />
   </bpmn2:collaboration>
-  <bpmn2:process id="prace_1" name="BAKALARKA" processType="Public" isExecutable="true" camunda:historyTimeToLive="30" ns3:packageName="com.example" ns3:version="1.0" ns3:adHoc="false">
-    <bpmn2:documentation>This process represents a user registration workflow implemented using Camunda BPM.
-
-It includes:
-- User input via forms
-- Data validation using script tasks
-- External service integration via external tasks
-- Parallel execution for database persistence and email notification
-- Error handling and user redirection
-- Process variables for data flow control
-
-The process demonstrates core BPMN concepts including gateways, timers, and asynchronous processing.</bpmn2:documentation>
-    <bpmn2:startEvent id="start" name="Start registration">
+  <bpmn2:process id="prace_1" name="Registrace uživatele" processType="Public" isExecutable="true" camunda:historyTimeToLive="30" ns3:packageName="com.example" ns3:version="1.0" ns3:adHoc="false">
+    <bpmn2:documentation>Proces ověří, zda má uživatel účet. U nového uživatele zkontroluje zadané údaje a počká na schválení. Uložení do databáze a odeslání potvrzení pak probíhají souběžně.</bpmn2:documentation>
+    <bpmn2:startEvent id="start" name="Začátek registrace">
       <bpmn2:outgoing>Flow_1agwwlx</bpmn2:outgoing>
     </bpmn2:startEvent>
-    <bpmn2:userTask id="reg" name="Fill registration form">
-      <bpmn2:documentation>User fills in registration data including name, email, password, and birth date.
-
-This task starts the registration process.</bpmn2:documentation>
+    <bpmn2:userTask id="reg" name="Vyplnit registrační formulář">
+      <bpmn2:documentation>Uživatel zadá jméno, příjmení, datum narození, e-mailovou adresu a heslo.</bpmn2:documentation>
       <bpmn2:extensionElements>
         <camunda:formData>
-          <camunda:formField id="userFName" label="Name" type="string" />
-          <camunda:formField id="userRName" label="Surname" type="string" />
-          <camunda:formField id="birthDate" label="Date of birth" type="date" />
-          <camunda:formField id="userEmail" label="Email" type="string" />
-          <camunda:formField id="userPassword" label="Password" type="string" />
+          <camunda:formField id="userFName" label="Jméno" type="string" />
+          <camunda:formField id="userRName" label="Příjmení" type="string" />
+          <camunda:formField id="birthDate" label="Datum narození" type="date" />
+          <camunda:formField id="userEmail" label="E-mail" type="string" />
+          <camunda:formField id="userPassword" label="Heslo" type="string" />
         </camunda:formData>
       </bpmn2:extensionElements>
       <bpmn2:incoming>Flow_1agwwlx</bpmn2:incoming>
@@ -48,85 +36,69 @@ This task starts the registration process.</bpmn2:documentation>
       <bpmn2:outgoing>Flow_1ad6r8v</bpmn2:outgoing>
     </bpmn2:userTask>
     <bpmn2:sequenceFlow id="Flow_1agwwlx" sourceRef="start" targetRef="reg" />
-    <bpmn2:exclusiveGateway id="choice_esxists" name="User exists?">
-      <bpmn2:documentation>Checks whether a user with the given email already exists in the system.
-
-If the user exists, the process is completed without creating a new account.
-If the user does not exist, the process continues to account creation.</bpmn2:documentation>
+    <bpmn2:exclusiveGateway id="choice_esxists" name="Účet již existuje?">
+      <bpmn2:documentation>Pokud účet již existuje, registrace končí. V opačném případě proces pokračuje vytvořením účtu.</bpmn2:documentation>
       <bpmn2:incoming>Flow_0y19i5n</bpmn2:incoming>
       <bpmn2:outgoing>user_0</bpmn2:outgoing>
       <bpmn2:outgoing>user_1</bpmn2:outgoing>
     </bpmn2:exclusiveGateway>
-    <bpmn2:sequenceFlow id="user_0" name="no (new user)" sourceRef="choice_esxists" targetRef="creating">
+    <bpmn2:sequenceFlow id="user_0" name="Ne, nový uživatel" sourceRef="choice_esxists" targetRef="creating">
       <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression">${userExists == false}</bpmn2:conditionExpression>
     </bpmn2:sequenceFlow>
-    <bpmn2:endEvent id="end_reg" name="Registration completed">
+    <bpmn2:endEvent id="end_reg" name="Registrace ukončena">
       <bpmn2:incoming>user_1</bpmn2:incoming>
     </bpmn2:endEvent>
-    <bpmn2:sequenceFlow id="user_1" name="yes (user exists)" sourceRef="choice_esxists" targetRef="end_reg">
+    <bpmn2:sequenceFlow id="user_1" name="Ano, existující uživatel" sourceRef="choice_esxists" targetRef="end_reg">
       <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression">${userExists == true}</bpmn2:conditionExpression>
     </bpmn2:sequenceFlow>
-    <bpmn2:endEvent id="end_create_reg" name="Account created and registration completed">
+    <bpmn2:endEvent id="end_create_reg" name="Účet vytvořen">
       <bpmn2:incoming>Flow_1v0o8ed</bpmn2:incoming>
     </bpmn2:endEvent>
     <bpmn2:sequenceFlow id="Flow_1ad6r8v" sourceRef="reg" targetRef="exist_flag" />
-    <bpmn2:boundaryEvent id="Event_0xwjnbt" name="20 min for registration" attachedToRef="reg">
+    <bpmn2:boundaryEvent id="Event_0xwjnbt" name="20 minut na registraci" attachedToRef="reg">
       <bpmn2:outgoing>Flow_13cwkhd</bpmn2:outgoing>
       <bpmn2:timerEventDefinition id="TimerEventDefinition_0hv5hx6">
         <bpmn2:timeDuration xsi:type="bpmn2:tFormalExpression">PT20M</bpmn2:timeDuration>
       </bpmn2:timerEventDefinition>
     </bpmn2:boundaryEvent>
-    <bpmn2:boundaryEvent id="Event_002qhf2" name="20 min for creating" attachedToRef="creating">
+    <bpmn2:boundaryEvent id="Event_002qhf2" name="20 minut na vytvoření účtu" attachedToRef="creating">
       <bpmn2:outgoing>Flow_1lpfcw7</bpmn2:outgoing>
       <bpmn2:timerEventDefinition id="TimerEventDefinition_1acq8i9">
         <bpmn2:timeDuration xsi:type="bpmn2:tFormalExpression">PT20M</bpmn2:timeDuration>
       </bpmn2:timerEventDefinition>
     </bpmn2:boundaryEvent>
-    <bpmn2:endEvent id="reg_error" name="Registration timeout">
+    <bpmn2:endEvent id="reg_error" name="Čas pro registraci vypršel">
       <bpmn2:incoming>Flow_13cwkhd</bpmn2:incoming>
     </bpmn2:endEvent>
     <bpmn2:sequenceFlow id="Flow_13cwkhd" sourceRef="Event_0xwjnbt" targetRef="reg_error" />
-    <bpmn2:endEvent id="creating_error" name="Account creation timeout">
+    <bpmn2:endEvent id="creating_error" name="Čas pro vytvoření účtu vypršel">
       <bpmn2:incoming>Flow_1lpfcw7</bpmn2:incoming>
     </bpmn2:endEvent>
     <bpmn2:sequenceFlow id="Flow_1lpfcw7" sourceRef="Event_002qhf2" targetRef="creating_error" />
-    <bpmn2:serviceTask id="saving" name="Save user to DB" camunda:type="external" camunda:topic="db_save">
-      <bpmn2:documentation>Persists user data into the database.
-
-Executed as an external task.</bpmn2:documentation>
+    <bpmn2:serviceTask id="saving" name="Uložit uživatele do databáze" camunda:type="external" camunda:topic="db_save">
+      <bpmn2:documentation>Externí pracovník uloží údaje uživatele do databáze.</bpmn2:documentation>
       <bpmn2:extensionElements />
       <bpmn2:incoming>Flow_0scsr6i</bpmn2:incoming>
       <bpmn2:outgoing>Flow_18j3r4n</bpmn2:outgoing>
     </bpmn2:serviceTask>
-    <bpmn2:serviceTask id="creating" name="Create account" camunda:type="external" camunda:topic="create_account">
-      <bpmn2:documentation>External service responsible for creating a user account.
-
-Executed via external worker.
-May fail and be retried.</bpmn2:documentation>
+    <bpmn2:serviceTask id="creating" name="Vytvořit účet" camunda:type="external" camunda:topic="create_account">
+      <bpmn2:documentation>Externí pracovník vytvoří účet nového uživatele.</bpmn2:documentation>
       <bpmn2:incoming>user_0</bpmn2:incoming>
       <bpmn2:outgoing>Flow_1of1jy7</bpmn2:outgoing>
     </bpmn2:serviceTask>
-    <bpmn2:serviceTask id="exist_flag" name="Check registered users" camunda:type="external" camunda:topic="check_user">
-      <bpmn2:documentation>Checks email against the application users.txt store through the external worker.</bpmn2:documentation>
+    <bpmn2:serviceTask id="exist_flag" name="Ověřit existenci účtu" camunda:type="external" camunda:topic="check_user">
+      <bpmn2:documentation>Externí pracovník ověří e-mailovou adresu a výsledek uloží do proměnné userExists.</bpmn2:documentation>
       <bpmn2:incoming>Flow_1ad6r8v</bpmn2:incoming>
       <bpmn2:outgoing>Flow_0y19i5n</bpmn2:outgoing>
     </bpmn2:serviceTask>
-    <bpmn2:intermediateCatchEvent id="wait_for_approval" name="Wait for user approval">
+    <bpmn2:intermediateCatchEvent id="wait_for_approval" name="Čekat na schválení uživatele">
       <bpmn2:incoming>allright</bpmn2:incoming>
       <bpmn2:outgoing>Flow_16gkma7</bpmn2:outgoing>
       <bpmn2:messageEventDefinition id="MessageEventDefinition_0ce7qly" messageRef="Message_1rqk1sv" />
     </bpmn2:intermediateCatchEvent>
     <bpmn2:sequenceFlow id="Flow_0y19i5n" sourceRef="exist_flag" targetRef="choice_esxists" />
-    <bpmn2:scriptTask id="validate_user_data" name="Validate user data" scriptFormat="javascript">
-      <bpmn2:documentation>Validates all user input fields:
-- name format
-- email format
-- password strength
-- birth date correctness
-
-Sets:
-- isValidRegistration (boolean)
-- validationErrors (string)</bpmn2:documentation>
+    <bpmn2:scriptTask id="validate_user_data" name="Ověřit údaje uživatele" scriptFormat="javascript">
+      <bpmn2:documentation>Skript ověří jméno, příjmení, e-mailovou adresu, heslo a datum narození. Výsledek uloží do isValidRegistration a seznam chyb do validationErrors.</bpmn2:documentation>
       <bpmn2:incoming>Flow_1of1jy7</bpmn2:incoming>
       <bpmn2:outgoing>Flow_18gq039</bpmn2:outgoing>
       <bpmn2:script>var errors = [];
@@ -142,19 +114,26 @@ function isBlank(value) {
 }
 
 function isNameValid(value) {
-  return /^[A-Za-z\u0410-\u042F\u0430-\u044F\u0401\u0451ČčŠšŽžÁáÉéÍíÓóÚúÝýŮůĚěŘřŤťĎďŇň\s-]+$/.test(String(value));
+  var name = String(value);
+  for (var i = 0; i &lt; name.length; i++) {
+    if (/[A-Za-zČčŠšŽžÁáÉéÍíÓóÚúÝýŮůĚěŘřŤťĎďŇň\s-]/.test(name.charAt(i))) continue;
+    // Zachovat podporu jmen psaných azbukou včetně obou variant písmene jo.
+    var code = name.charCodeAt(i);
+    if ((code &lt; 0x0410 || code &gt; 0x044F) &amp;&amp; code !== 0x0401 &amp;&amp; code !== 0x0451) return false;
+  }
+  return name.length &gt; 0;
 }
 
 if (isBlank(firstName) || !isNameValid(firstName)) {
-  errors.push("First name must contain only letters");
+  errors.push("Jméno smí obsahovat pouze písmena, mezery a spojovníky.");
 }
 
 if (isBlank(lastName) || !isNameValid(lastName)) {
-  errors.push("Last name must contain only letters");
+  errors.push("Příjmení smí obsahovat pouze písmena, mezery a spojovníky.");
 }
 
 if (isBlank(email) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email))) {
-  errors.push("Email is invalid");
+  errors.push("Zadejte platnou e-mailovou adresu.");
 }
 
 var isValidPassword = String(execution.getVariable("passwordValidated")) === "true" ||
@@ -164,7 +143,7 @@ var isValidPassword = String(execution.getVariable("passwordValidated")) === "tr
   /[0-9]/.test(String(password));
 
 if (!isValidPassword) {
-  errors.push("Password must contain letters and numbers, min 6 chars");
+  errors.push("Heslo musí mít alespoň šest znaků a obsahovat písmeno bez diakritiky a číslici.");
 }
 
 var date = birthDate != null &amp;&amp; typeof birthDate.getTime === "function"
@@ -172,7 +151,7 @@ var date = birthDate != null &amp;&amp; typeof birthDate.getTime === "function"
 var now = new Date();
 
 if (isBlank(birthDate) || isNaN(date.getTime()) || date &gt; now) {
-  errors.push("Birth date is invalid");
+  errors.push("Zadejte platné datum narození, které není v budoucnosti.");
 }
 
 var isValidRegistration = errors.length === 0;
@@ -180,43 +159,38 @@ var isValidRegistration = errors.length === 0;
 execution.setVariable("isValidRegistration", isValidRegistration);
 execution.setVariable("validationErrors", errors.join("; "));</bpmn2:script>
     </bpmn2:scriptTask>
-    <bpmn2:exclusiveGateway id="check_information" name="Correct info?">
-      <bpmn2:documentation>Validates the user input data (name, email, password, birth date).
-
-If the data is valid, the process continues to approval and account creation.
-If the data is invalid, the user is redirected back to the registration form.</bpmn2:documentation>
+    <bpmn2:exclusiveGateway id="check_information" name="Jsou údaje platné?">
+      <bpmn2:documentation>Platné údaje postupují ke schválení. Při chybě se uživatel vrátí k formuláři.</bpmn2:documentation>
       <bpmn2:incoming>Flow_18gq039</bpmn2:incoming>
       <bpmn2:outgoing>allright</bpmn2:outgoing>
       <bpmn2:outgoing>Flow_1w531xv</bpmn2:outgoing>
     </bpmn2:exclusiveGateway>
-    <bpmn2:sequenceFlow id="allright" name="yes (valid)" sourceRef="check_information" targetRef="wait_for_approval">
+    <bpmn2:sequenceFlow id="allright" name="Ano" sourceRef="check_information" targetRef="wait_for_approval">
       <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression">${isValidRegistration == true}</bpmn2:conditionExpression>
     </bpmn2:sequenceFlow>
-    <bpmn2:sequenceFlow id="Flow_1w531xv" name="no (invalid)" sourceRef="check_information" targetRef="reg">
+    <bpmn2:sequenceFlow id="Flow_1w531xv" name="Ne" sourceRef="check_information" targetRef="reg">
       <bpmn2:conditionExpression xsi:type="bpmn2:tFormalExpression">${isValidRegistration == false}</bpmn2:conditionExpression>
     </bpmn2:sequenceFlow>
-    <bpmn2:parallelGateway id="save_email_start" name="Save account + confirm">
+    <bpmn2:parallelGateway id="save_email_start" name="Uložení účtu a potvrzení">
       <bpmn2:incoming>Flow_16gkma7</bpmn2:incoming>
       <bpmn2:outgoing>Flow_06elzo3</bpmn2:outgoing>
       <bpmn2:outgoing>Flow_0scsr6i</bpmn2:outgoing>
     </bpmn2:parallelGateway>
     <bpmn2:sequenceFlow id="Flow_16gkma7" sourceRef="wait_for_approval" targetRef="save_email_start" />
-    <bpmn2:serviceTask id="confirm_email" name="Send confirmation email" camunda:type="external" camunda:topic="send_email">
-      <bpmn2:documentation>Sends a confirmation email to the user after successful registration.
-
-Executed in parallel with saving to database.</bpmn2:documentation>
+    <bpmn2:serviceTask id="confirm_email" name="Odeslat potvrzovací e-mail" camunda:type="external" camunda:topic="send_email">
+      <bpmn2:documentation>Odeslání potvrzovacího e-mailu probíhá souběžně s ukládáním údajů do databáze.</bpmn2:documentation>
       <bpmn2:incoming>Flow_06elzo3</bpmn2:incoming>
       <bpmn2:outgoing>Flow_1cai02l</bpmn2:outgoing>
     </bpmn2:serviceTask>
     <bpmn2:sequenceFlow id="Flow_0scsr6i" sourceRef="save_email_start" targetRef="saving" />
-    <bpmn2:parallelGateway id="save_email_end" name="End">
+    <bpmn2:parallelGateway id="save_email_end" name="Obě úlohy dokončeny">
       <bpmn2:incoming>Flow_18j3r4n</bpmn2:incoming>
       <bpmn2:incoming>Flow_1cai02l</bpmn2:incoming>
       <bpmn2:outgoing>Flow_1kb4u27</bpmn2:outgoing>
     </bpmn2:parallelGateway>
     <bpmn2:sequenceFlow id="Flow_18j3r4n" sourceRef="saving" targetRef="save_email_end" />
-    <bpmn2:scriptTask id="show_info_prepare" name="Prepare result message" scriptFormat="javascript">
-      <bpmn2:documentation>Prepares a final message for the user indicating success or failure of registration.</bpmn2:documentation>
+    <bpmn2:scriptTask id="show_info_prepare" name="Připravit zprávu o výsledku" scriptFormat="javascript">
+      <bpmn2:documentation>Skript připraví zprávu o úspěšném vytvoření účtu.</bpmn2:documentation>
       <bpmn2:incoming>Flow_1kb4u27</bpmn2:incoming>
       <bpmn2:outgoing>Flow_18e5qhe</bpmn2:outgoing>
       <bpmn2:script>var email = execution.getVariable("userEmail");
@@ -227,9 +201,7 @@ execution.setVariable(
 );</bpmn2:script>
     </bpmn2:scriptTask>
     <bpmn2:userTask id="show_results" name="Výsledek registrace">
-      <bpmn2:documentation>Displays the result of the registration process to the user in Tasklist UI.
-
-Includes validation errors or success message.</bpmn2:documentation>
+      <bpmn2:documentation>Formulář zobrazí výsledek registrace a údaje nového uživatele.</bpmn2:documentation>
       <bpmn2:extensionElements>
         <camunda:formData>
           <camunda:formField id="resultMessage" label="Stav registrace" type="string" />
@@ -463,7 +435,7 @@ Includes validation errors or success message.</bpmn2:documentation>
   <bpmn2:relationship type="BPSimData">
     <bpmn2:extensionElements>
       <ns7:BPSimData>
-        <ns7:Scenario id="default" name="Simulationscenario">
+        <ns7:Scenario id="default" name="Simulace registrace">
           <ns7:ScenarioParameters />
           <ns7:ElementParameters elementRef="registraceTask">
             <ns7:TimeParameters>

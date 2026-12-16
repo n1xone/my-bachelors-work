@@ -54,7 +54,7 @@ internal sealed partial class InteractiveConsole
         {
             case 1:
                 var variables = await editor.EditAsync(ExampleInputs.For(Key(process.DefinitionId), task.TopicName), null, ct);
-                // Zamknout vybrany ukol az po dokonceni zadavani udaju.
+                // Úlohu zamkneme až po zadání údajů, aby zámek během vyplňování nevypršel.
                 await api.LockExternalTaskAsync(task.Id, workerId, 30000, ct);
                 await api.CompleteExternalTaskAsync(task.Id, workerId, variables, ct);
                 ui.Success("Externí úloha dokončena.");

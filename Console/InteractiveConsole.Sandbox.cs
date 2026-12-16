@@ -20,7 +20,7 @@ internal sealed partial class InteractiveConsole
             || ex is OperationCanceledException && !ct.IsCancellationRequested)
         {
             ui.Line("  Hlavní Camunda není dostupná. Pracujte s uloženými kopiemi; obnovu lze opakovat v menu.");
-            ui.Line("  " + ex.Message);
+            ui.Line("  " + Terminal.ErrorMessage(ex));
         }
     }
 
@@ -141,7 +141,7 @@ internal sealed partial class InteractiveConsole
         }
         catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
-            ui.Line("  Prohlížeč se nepodařilo otevřít: " + ex.Message + ". Otevřete odkaz výše ručně.");
+            ui.Line($"  Prohlížeč se nepodařilo otevřít. {Terminal.ErrorMessage(ex)} Otevřete odkaz výše ručně.");
         }
     }
 

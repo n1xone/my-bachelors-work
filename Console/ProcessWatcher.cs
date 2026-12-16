@@ -4,7 +4,7 @@ using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
 
-/// <summary>Periodicke cteni stavu procesu. Pozorovani nejsou auditnim zaznamem enginu.</summary>
+/// <summary>Pravidelné sledování stavu procesů. Mezi dotazy mohou některé změny uniknout.</summary>
 internal sealed class ProcessWatcher(ICamundaClient api, TextWriter output)
 {
     private sealed record Snapshot(ProcessInstance Instance, Dictionary<string, string> Items);
@@ -37,7 +37,7 @@ internal sealed class ProcessWatcher(ICamundaClient api, TextWriter output)
             }
             catch (HttpRequestException ex) when (ex.StatusCode is null or HttpStatusCode.BadGateway or HttpStatusCode.ServiceUnavailable or HttpStatusCode.GatewayTimeout or HttpStatusCode.InternalServerError)
             {
-                var error = ex.GetBaseException().Message;
+                var error = Terminal.ErrorMessage(ex);
 
                 if (error != lastError)
                     Log("ČEKÁM NA CAMUNDU: " + error);
@@ -78,7 +78,7 @@ internal sealed class ProcessWatcher(ICamundaClient api, TextWriter output)
             }
             catch (CamundaException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                // Proces muze skoncit mezi nactenim seznamu a detailu. Znovu jej overime pri dalsim dotazu.
+                // Proces může skončit mezi načtením seznamu a detailu. Znovu jej ověříme při dalším dotazu.
 
                 if (!previous.ContainsKey(instance.Id))
                 {
@@ -96,22 +96,22 @@ internal sealed class ProcessWatcher(ICamundaClient api, TextWriter output)
             foreach (var (item, value) in current.Items)
             {
                 if (old is null || !old.Items.TryGetValue(item, out var before))
-                    Log($"{instance.Id} | NOVÉ {Describe(item, value)}");
+                    Log($"{instance.Id} | NOVÁ POLOŽKA | {Describe(item, value)}");
                 else if (before != value)
-                    Log($"{instance.Id} | ZMĚNA {Describe(item, value)}");
+                    Log($"{instance.Id} | ZMĚNA | {Describe(item, value)}");
             }
 
             if (old is not null)
                 foreach (var (item, value) in old.Items)
 
                     if (!current.Items.ContainsKey(item))
-                        Log($"{instance.Id} | JIŽ NENÍ AKTIVNÍ {Describe(item, value)}");
+                        Log($"{instance.Id} | JIŽ NENÍ AKTIVNÍ | {Describe(item, value)}");
             previous[instance.Id] = current;
         }
 
         foreach (var id in previous.Keys.Where(id => !present.Contains(id)).ToArray())
         {
-            // Strankovani s offsetem a soubezne zmeny mohou vynechat stale bezici instanci.
+            // Při souběžných změnách může stránkování s posunem vynechat běžící instanci.
 
             try
             {
@@ -128,11 +128,11 @@ internal sealed class ProcessWatcher(ICamundaClient api, TextWriter output)
 
                 if (history.EndTime is null)
                     continue;
-                Log($"PROCES UKONČEN {id} | {history.State} | {history.DeleteReason ?? "—"}");
+                Log($"PROCES UKONČEN {id} | {Terminal.State(history.State)} | {history.DeleteReason ?? "—"}");
             }
             catch (CamundaException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
-                Log($"PROCES NENÍ V RUNTIME {id} | historie nedostupná, výsledek nelze určit");
+                Log($"PROCES JIŽ NEBĚŽÍ {id} | historie nedostupná, výsledek nelze určit");
             }
             previous.Remove(id);
         }
@@ -149,7 +149,7 @@ internal sealed class ProcessWatcher(ICamundaClient api, TextWriter output)
             items["ÚLOHA " + task.Id] = $"{task.Name ?? task.TaskDefinitionKey} | řešitel: {task.Assignee ?? "nepřiřazeno"}";
 
         foreach (var task in await Pagination.ReadAllAsync((offset, limit) => api.GetExternalTasksAsync(instance.Id, offset, limit, ct)))
-            items["EXTERNÍ ÚLOHA " + task.Id] = $"{task.TopicName} | worker: {task.WorkerId ?? "—"} | retries: {task.Retries?.ToString() ?? "—"}";
+            items["EXTERNÍ ÚLOHA " + task.Id] = $"{task.TopicName} | pracovník: {task.WorkerId ?? "—"} | zbývající pokusy: {task.Retries?.ToString() ?? "—"}";
 
         foreach (var (name, variable) in await api.GetVariablesAsync(instance.Id, ct))
             items["PROMĚNNÁ " + name] = JsonSerializer.Serialize(variable);

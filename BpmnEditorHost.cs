@@ -4,6 +4,7 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
+using Bakalarka.ConsoleApp;
 
 internal static class BpmnEditorHost
 {
@@ -109,7 +110,7 @@ internal static class BpmnEditorHost
     public static async Task<string?> RunAsync(string modelPath, string webRoot, CancellationToken ct, Func<string, CancellationToken, Task>? onSaved = null, string? engineAddress = null, Action<string>? onReady = null, bool desktopMode = false, bool launchBrowser = true)
     {
         if (!File.Exists(Path.Combine(webRoot, "index.html")))
-            throw new DirectoryNotFoundException("Editor BPMN není sestaven. Spusťte: cd BpmnEditor && npm ci && npm run build");
+            throw new InvalidOperationException("Editor BPMN není sestaven. Spusťte příkaz cd BpmnEditor && npm ci && npm run build.");
 
         var sourcePath = Path.GetFullPath(modelPath);
         var sandboxPath = GetSandboxCopyPath(sourcePath, Directory.GetCurrentDirectory());
@@ -136,7 +137,7 @@ internal static class BpmnEditorHost
         listener.Start();
 
         Console.WriteLine($"Adresa editoru BPMN (otevřete v prohlížeči): {address}");
-        Console.WriteLine($"Pracovní kopie: {sandboxPath}");
+        Console.WriteLine($"Pracovní kopie: {RelativePathForDisplay(sandboxPath, workspaceRoot)}");
         Console.WriteLine("Úpravy se ukládají pouze do pracovní kopie. Zdrojový soubor BPMN zůstává beze změny.");
         Console.WriteLine(onSaved is null ? "Uložte změny a zvolte Zpět do aplikace nebo stiskněte Ctrl+C."
             : desktopMode ? "Uložení aktualizuje aktivní instance zvolené Camundy. Požadované hodnoty vyplňte v desktopové aplikaci; Zpět do aplikace zavře editor."
@@ -165,7 +166,7 @@ internal static class BpmnEditorHost
             }
             catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception)
             {
-                Console.WriteLine($"Prohlížeč se nepodařilo spustit automaticky ({ex.Message}). Otevřete uvedenou adresu editoru.");
+                Console.WriteLine($"Prohlížeč se nepodařilo spustit automaticky. {Terminal.ErrorMessage(ex)} Otevřete uvedenou adresu editoru.");
             }
         }
 
@@ -297,24 +298,18 @@ internal static class BpmnEditorHost
         }
         catch (HttpRequestException ex)
         {
-            Console.WriteLine("Aktualizace Camundy selhala: " + ex.Message);
-            await WriteTextAsync(context.Response, 409, "Koncept uložen; aktualizace Camundy selhala: " + ex.Message, ct);
+            var message = "Aktualizace Camundy selhala. " + Terminal.ErrorMessage(ex);
+            Console.WriteLine(message);
+            await WriteTextAsync(context.Response, 409, "Koncept byl uložen. " + message, ct);
         }
         catch (Bakalarka.ConsoleApp.BackException)
         {
             await WriteTextAsync(context.Response, 409, "Koncept uložen; aktualizace zrušena. Stav instance ověřte v aplikaci.", ct);
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or System.Xml.XmlException or IOException
+            or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
         {
-            await WriteTextAsync(context.Response, 400, ex.Message, ct);
-        }
-        catch (System.Xml.XmlException ex)
-        {
-            await WriteTextAsync(context.Response, 400, ex.Message, ct);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or ArgumentException)
-        {
-            await WriteTextAsync(context.Response, 400, ex.Message, ct);
+            await WriteTextAsync(context.Response, 400, Terminal.ErrorMessage(ex), ct);
         }
         finally
         {

@@ -16,6 +16,7 @@ results.mkdir(parents=True)
 containers = []
 summary = []
 env = dict(os.environ)
+env['DOTNET_CLI_UI_LANGUAGE'] = 'cs-CZ'
 for name in ['CAMUNDA_USERNAME', 'CAMUNDA_PASSWORD', 'CAMUNDA_SANDBOX_USERNAME', 'CAMUNDA_SANDBOX_PASSWORD',
              'CAMUNDA_DEMO_USERNAME', 'CAMUNDA_DEMO_PASSWORD',
              'AUDIT_DESKTOP_URL', 'AUDIT_SOURCE_URL', 'AUDIT_TARGET_URL', 'AUDIT_BROWSER_URL']:

@@ -88,6 +88,9 @@ export const translations = {
   'Default flow': 'Výchozí tok',
   'Terminate end event': 'Ukončující koncová událost',
   'no diagram to display': 'Model neobsahuje rozložení diagramu k zobrazení',
+  'Failed to fetch': 'Spojení s místním serverem editoru se nezdařilo.',
+  'NetworkError when attempting to fetch resource.': 'Spojení s místním serverem editoru se nezdařilo.',
+  'Load failed': 'Načtení dat se nezdařilo.',
 };
 
 const events = {

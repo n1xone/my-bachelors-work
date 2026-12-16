@@ -165,7 +165,7 @@ internal sealed class ControlWindow : Window, IDesktopInteraction
                     var files = await StorageProvider.OpenFilePickerAsync(new Avalonia.Platform.Storage.FilePickerOpenOptions { Title = "Vybrat soubor", AllowMultiple = false });
                     if (files.Count > 0 && files[0].Path.IsFile) input.Text = files[0].Path.LocalPath;
                 }
-                catch (Exception ex) { Line("Výběr souboru se nezdařil: " + ex.Message); }
+                catch (Exception ex) { Line("Výběr souboru se nezdařil. " + Terminal.ErrorMessage(ex)); }
             };
             actions.Children.Add(browse);
         }
@@ -194,7 +194,7 @@ internal sealed class ControlWindow : Window, IDesktopInteraction
                         : new System.Diagnostics.ProcessStartInfo(editorAddress!) { UseShellExecute = true };
                     using var browser = System.Diagnostics.Process.Start(start);
                 }
-                catch (Exception ex) { Line("! Prohlížeč nelze otevřít: " + ex.Message); }
+                catch (Exception ex) { Line("! Prohlížeč nelze otevřít. " + Terminal.ErrorMessage(ex)); }
             };
             actions.Children.Add(reopen);
             var back = new Button { Content = "Zavřít editor a pokračovat" };

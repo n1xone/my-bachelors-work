@@ -3,7 +3,7 @@ using Camunda.Api;
 
 namespace Bakalarka.ConsoleApp;
 
-/// <summary>Vstupy konkretniho modelu patri sem, nikoli do znovupouzitelne knihovny API.</summary>
+/// <summary>Spouští ukázkové procesy a ověřuje jejich výsledky v historii Camundy.</summary>
 internal static class ScenarioDemo
 {
     public static async Task RunAsync(
@@ -22,7 +22,7 @@ internal static class ScenarioDemo
         await Order(api, approved: true, ct);
         await Order(api, approved: false, ct);
         await Incident(api, ct);
-        Console.WriteLine("ÚSPĚCH: registrace, schválení, zamítnutí, incident a zrušení; stejné C# API.");
+        Console.WriteLine("ÚSPĚCH: ověřena registrace, schválení, zamítnutí, incident i zrušení instance.");
     }
 
     private static void Check(bool success, string message)
@@ -47,7 +47,7 @@ internal static class ScenarioDemo
         }
         finally
         {
-            // Uklidit pouze instanci tohoto dema, i po neuspechu testu nebo Ctrl+C.
+            // Po neúspěšném testu nebo Ctrl+C zrušit pouze instanci této ukázky.
             using var cleanup = new CancellationTokenSource(TimeSpan.FromSeconds(10));
 
             try
@@ -58,7 +58,7 @@ internal static class ScenarioDemo
             catch (CamundaException ex) when (ex.StatusCode == HttpStatusCode.NotFound)
             {
             }
-            catch (Exception ex) { Console.Error.WriteLine($"Úklid {instance.Id}: {ex.Message}"); }
+            catch (Exception ex) { Console.Error.WriteLine($"Úklid {instance.Id}: {Terminal.ErrorMessage(ex)}"); }
         }
     }
 
@@ -96,7 +96,7 @@ internal static class ScenarioDemo
         var history = await api.GetHistoryAsync(id, ct);
         Check(history.State == "COMPLETED" && history.EndTime is not null, "historie: dokončeno");
         var activities = await api.GetActivityHistoryAsync(id, ct: ct);
-        Check(activities.Any(a => a.ActivityId == endActivity && a.EndTime is not null), "end event: " + endActivity);
+        Check(activities.Any(a => a.ActivityId == endActivity && a.EndTime is not null), "koncová událost: " + endActivity);
         Check((await api.GetIncidentsAsync(id, ct: ct)).Count == 0, "bez incidentů");
     }
 
@@ -155,7 +155,7 @@ internal static class ScenarioDemo
                 var task = (await api.FetchAndLockAsync(worker, [new("prepare_order", ProcessInstanceId: id)], ct: ct)).Single();
                 await api.FailExternalTaskAsync(task.Id, worker, "Simulovaná chyba pro test API", 0, 0, ct);
                 Check((await api.GetIncidentsAsync(id, ct: ct)).Any(i => i.IncidentType == "failedExternalTask"), "incident po vyčerpání pokusů");
-                await api.CancelAsync(id, "API demo: cancellation test", ct);
+                await api.CancelAsync(id, "Zkouška zrušení instance přes API", ct);
                 Check((await api.GetHistoryAsync(id, ct)).State == "EXTERNALLY_TERMINATED", "zrušení odlišeno od úspěšného dokončení");
             }, ct);
 }

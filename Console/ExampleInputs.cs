@@ -1,6 +1,6 @@
 namespace Bakalarka.ConsoleApp;
 
-/// <summary>Volitelne napovedy prikladu, nikoli chovani enginu ani seznam povolenych modelu.</summary>
+/// <summary>Výchozí hodnoty pro ukázkové procesy bez vlastních formulářových polí.</summary>
 internal static class ExampleInputs
 {
     public static IReadOnlyList<InputField> For(string key, string? activity) => (key, activity) switch

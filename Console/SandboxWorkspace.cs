@@ -31,7 +31,7 @@ internal static class SandboxWorkspace
             catch (Exception ex) when (ex is HttpRequestException or IOException or JsonException or System.Xml.XmlException or InvalidOperationException
                 || ex is OperationCanceledException && !ct.IsCancellationRequested)
             {
-                errors.Add($"{definition.Key}: {ex.Message}");
+                errors.Add($"{definition.Key}: {Terminal.ErrorMessage(ex)}");
             }
         }
         return new(latest.Length, imported, errors);

@@ -28,16 +28,16 @@ internal static class Batch
         }
         try
         {
-            var tenantInstance = await Start("tenant", "matrix-tenant");
-            var first = await Start("first");
-            var second = await Start("second");
+            var tenantInstance = await Start("Proces tenantu", "matrix-tenant");
+            var first = await Start("První verze");
+            var second = await Start("Druhá verze");
             await api.SetSuspendedAsync(second.Id, true);
             var console = new InteractiveConsole(api, new Terminal(new StringReader(""), new StringWriter()));
             await File.WriteAllTextAsync(path, "<invalid/>");
             try { await console.ApplySavedModelAsync(path, CancellationToken.None); throw new Exception("Bylo přijato neplatné nasazení"); }
             catch (CamundaException) { }
             Check((await api.GetInstanceAsync(first.Id)).DefinitionId == first.DefinitionId, "Neplatné BPMN nemění aktuální verzi");
-            await File.WriteAllTextAsync(path, Xml("third"));
+            await File.WriteAllTextAsync(path, Xml("Třetí verze"));
             await console.ApplySavedModelAsync(path, CancellationToken.None);
             var a = await api.GetInstanceAsync(first.Id);
             var b = await api.GetInstanceAsync(second.Id);

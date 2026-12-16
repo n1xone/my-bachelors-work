@@ -1,6 +1,6 @@
 namespace Camunda.Api;
 
-/// <summary>Obecny pristup ke Camunda 7. ID, klice, promenne a temata urcuje volajici.</summary>
+/// <summary>Přístup k Camundě 7. Identifikátory, klíče, proměnné a témata určuje volající.</summary>
 public interface ICamundaClient
 {
     Task<System.Text.Json.JsonElement> ValidateMigrationAsync(System.Text.Json.JsonElement plan, CancellationToken ct = default);

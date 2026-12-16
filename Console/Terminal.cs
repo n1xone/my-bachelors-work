@@ -7,7 +7,7 @@ internal sealed class EndOfInputException : Exception;
 
 internal sealed class BackException : Exception;
 
-/// <summary>Jednotny interaktivni vstup a vystup bez volani enginu a pravidel modelu.</summary>
+/// <summary>Společné rozhraní pro vstup a výstup v desktopové aplikaci.</summary>
 internal interface IDesktopInteraction
 {
     void Line(string text);
@@ -56,9 +56,27 @@ internal sealed class Terminal(TextReader input, TextWriter output, IDesktopInte
 
     public void Success(string text) => Line("  ✓ " + Clean(text));
 
+    internal static string ErrorMessage(Exception error) => error switch
+    {
+        HttpRequestException { StatusCode: null } =>
+            "Spojení s Camundou se nezdařilo. Ověřte adresu serveru a jeho dostupnost.",
+        FileNotFoundException file when file.FileName is not null =>
+            $"Soubor nebyl nalezen: {Path.GetRelativePath(Environment.CurrentDirectory, file.FileName)}",
+        DirectoryNotFoundException => "Zadaný adresář neexistuje.",
+        UnauthorizedAccessException => "K souboru nebo adresáři nemáte oprávnění.",
+        UriFormatException => "Adresa serveru není platná. Zkontrolujte CAMUNDA_URL.",
+        JsonException { Path: not null } json => $"Neplatný formát JSON v místě {json.Path}.",
+        System.Xml.XmlException xml => $"Neplatné XML. Řádek {xml.LineNumber}, pozice {xml.LinePosition}.",
+        ArgumentOutOfRangeException range => $"Hodnota parametru {range.ParamName} je mimo povolený rozsah.",
+        OverflowException => "Číslo je mimo povolený rozsah.",
+        System.ComponentModel.Win32Exception os => $"Operační systém ohlásil chybu {os.NativeErrorCode}.",
+        FormatException => "Neplatný formát hodnoty. Zkontrolujte zadané argumenty.",
+        _ => error.Message
+    };
+
     public void Error(Exception ex)
     {
-        var message = ex.Message;
+        var message = ErrorMessage(ex);
 
         if (ex is CamundaException engine)
         {
@@ -72,8 +90,6 @@ internal sealed class Terminal(TextReader input, TextWriter output, IDesktopInte
             }
             message = $"Camunda HTTP {(int)engine.StatusCode!}: {message}";
         }
-        else if (ex.InnerException is not null)
-            message += " — " + ex.GetBaseException().Message;
         Line("  ! " + Clean(message));
         Line("  Stav lze obnovit. Po chybě sítě ověřte výsledek před opakováním zápisu.");
     }

@@ -32,14 +32,14 @@ try
     await api.CompleteTaskAsync((await api.GetTasksAsync(instanceId)).Single().Id);
     var waiting = (await api.GetTasksAsync(instanceId)).Single();
     await File.WriteAllTextAsync(path, Model(true));
-    var console = new InteractiveConsole(api, new Terminal(new StringReader("new value\n\n"), Console.Out));
+    var console = new InteractiveConsole(api, new Terminal(new StringReader("nová hodnota\n\n"), Console.Out));
     await console.ApplySavedModelAsync(path, CancellationToken.None);
     var migrated = await api.GetInstanceAsync(instanceId);
     Assert(migrated.Id == instance.Id && migrated.DefinitionId != instance.DefinitionId, "Stejné ID instance; nová definice");
     Assert(!migrated.Suspended, "Automatické obnovení po doplnění údajů");
     Assert((await api.GetTasksAsync(instanceId)).Single().Id == waiting.Id, "Aktuální úloha je zachována");
     var values = await api.GetVariablesAsync(instanceId);
-    Assert(values["added"].Value.GetString() == "new value" && !values.ContainsKey("removed") && values.ContainsKey("unrelated"), "Nový vstup doplněn, zastaralé pole odstraněno, nesouvisející data zachována");
+    Assert(values["added"].Value.GetString() == "nová hodnota" && !values.ContainsKey("removed") && values.ContainsKey("unrelated"), "Nový vstup doplněn, zastaralé pole odstraněno, nesouvisející data zachována");
     await api.CompleteTaskAsync(waiting.Id);
     Assert((await api.GetTasksAsync(instanceId)).Single().TaskDefinitionKey == "newStep", "Provádění pokračuje novou cestou bez restartu");
     await console.ApplySavedModelAsync(path, CancellationToken.None);

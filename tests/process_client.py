@@ -29,8 +29,9 @@ def instance(log):
 
 log = run(client / 'ProcessClient.dll', 'all')
 print(log)
-assert re.findall(r'COMPLETED \| konec (\w+)', log) == ['end_create_reg', 'end_reg', 'order_completed', 'order_rejected']
-assert 'CompleteExternal db_save' in log and 'CompleteExternal send_email' in log
+assert re.findall(r'Dokončeno \| koncová událost (\w+)', log) == ['end_create_reg', 'end_reg', 'order_completed', 'order_rejected']
+assert 'Dokončit externí úlohu db_save' in log and 'Dokončit externí úlohu send_email' in log
+assert 'Odeslat formulář reg' in log and 'Doručit zprávu approve_user' in log
 assert 'userPassword' not in log and 'example.invalid' not in log
 finished = json.loads(run(cli, 'state', instance(log)))
 assert finished['status'] == 'Completed' and finished['candidateActions'] == []
@@ -39,7 +40,8 @@ print('ÚSPĚCH: čtyři koncové události a historie přes CLI bez interakce s
 with socket.socket() as offline:
     offline.bind(('127.0.0.1', 0))
     address = f'http://127.0.0.1:{offline.getsockname()[1]}/engine-rest/'
-    assert 'Chyba ukázky' in run(client / 'ProcessClient.dll', 'new', address=address, expected=1)
+    assert 'Testovací Camunda není dostupná' in run(client / 'ProcessClient.dll', 'new', address=address, expected=1)
+    assert 'Spojení s Camundou se nezdařilo' in run(cli, 'definitions', address=address, expected=1)
 assert 'Použití' in run(client / 'ProcessClient.dll', 'unknown', expected=2)
 print('ÚSPĚCH: nedostupný server a neznámý scénář')
 
@@ -61,7 +63,7 @@ with tempfile.TemporaryDirectory() as work:
 
     model.write_text(source.replace('targetRef="approval_decision"', 'targetRef="review_order"'))
     loop = run(program, 'reject', expected=1)
-    assert 'limit 32 akcí' in loop and loop.count('→ Applied') == 32
+    assert 'limit 32 akcí' in loop and loop.count('→ provedeno') == 32
     print('ÚSPĚCH: cyklus má pevnou mez')
 
     model.write_text("""<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL"
@@ -72,5 +74,5 @@ with tempfile.TemporaryDirectory() as work:
           </timerEventDefinition></intermediateCatchEvent>
         </process></definitions>""")
     waiting = run(program, 'approve', expected=3)
-    assert 'Čekání bez dostupné akce' in waiting and '→ Applied' not in waiting
+    assert 'Čekání bez dostupné akce' in waiting and '→ provedeno' not in waiting
     print('ÚSPĚCH: klient při čekání na časovač ukončí práci bez zásahu do procesu')

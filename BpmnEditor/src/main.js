@@ -121,7 +121,7 @@ saveButton.addEventListener('click', async () => {
     saveState.title = result;
   } catch (error) {
     saveState.textContent = `Uložení selhalo: ${translate(error.message)}`;
-    saveState.title = error.message;
+    saveState.title = saveState.textContent;
     window.alert(`Camundu se nepodařilo aktualizovat.\n${translate(error.message)}`);
   } finally {
     saving = false;

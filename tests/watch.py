@@ -22,16 +22,16 @@ class Engine(http.server.BaseHTTPRequestHandler):
         path = urlsplit(self.path).path.removeprefix('/engine-rest/')
         code = 200
         if phase == 0:
-            code, data = 503, {'message': 'starting'}
+            code, data = 503, {'message': 'Spouštění'}
         elif path == 'process-instance':
             data = [] if phase >= 5 else [{'id': 'p1', 'definitionId': 'any:1', 'suspended': False}]
         elif path == 'process-instance/p1':
             code, data = (404, {}) if phase >= 5 else (200, {'id': 'p1'})
         elif path == 'task':
-            data = [] if phase >= 4 else [{'id': 't1', 'name': 'Review', 'taskDefinitionKey': 'review',
+            data = [] if phase >= 4 else [{'id': 't1', 'name': 'Kontrola', 'taskDefinitionKey': 'review',
                                          'processInstanceId': 'p1', 'assignee': 'demo' if phase >= 2 else None}]
         elif path == 'process-instance/p1/variables':
-            data = {'customer': {'value': 'changed' if phase >= 3 else 'initial', 'type': 'String'},
+            data = {'customer': {'value': 'změněná' if phase >= 3 else 'počáteční', 'type': 'String'},
                     'password': {'value': 'DO-NOT-PRINT-THIS', 'type': 'String'}}
         elif path == 'process-instance/p1/activity-instances':
             data = {'id': 'p1', 'activityId': 'any:1', 'activityType': 'processDefinition',
@@ -68,22 +68,22 @@ with tempfile.TemporaryDirectory() as temp:
                 if process.poll() is not None:
                     break
                 time.sleep(.05)
-            raise AssertionError(f'Missing {text}:\n{log.read_text()}')
+            raise AssertionError(f'Ve výpisu chybí {text}:\n{log.read_text()}')
         try:
             wait_for('ČEKÁM NA CAMUNDU')
             phase = 1
-            wait_for('NOVÉ ÚLOHA t1')
+            wait_for('NOVÁ POLOŽKA | ÚLOHA t1')
             wait_for('SPOJENÍ OBNOVENO')
             time.sleep(.5)
-            assert log.read_text().count('NOVÉ ÚLOHA t1') == 1
+            assert log.read_text().count('NOVÁ POLOŽKA | ÚLOHA t1') == 1
             phase = 2
-            wait_for('ZMĚNA ÚLOHA t1 | Review | řešitel: demo')
+            wait_for('ZMĚNA | ÚLOHA t1 | Kontrola | řešitel: demo')
             phase = 3
-            wait_for('ZMĚNA PROMĚNNÁ customer')
+            wait_for('ZMĚNA | PROMĚNNÁ customer')
             phase = 4
-            wait_for('JIŽ NENÍ AKTIVNÍ ÚLOHA t1')
+            wait_for('JIŽ NENÍ AKTIVNÍ | ÚLOHA t1')
             phase = 5
-            wait_for('PROCES UKONČEN p1 | COMPLETED')
+            wait_for('PROCES UKONČEN p1 | Dokončen')
             time.sleep(.4)
             assert process.poll() is None, 'Sledovač se zastavil po dokončení procesu'
             assert 'DO-NOT-PRINT-THIS' not in log.read_text()

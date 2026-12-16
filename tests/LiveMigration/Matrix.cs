@@ -22,7 +22,7 @@ internal static class Matrix
             <startEvent id="start"/><sequenceFlow id="a" sourceRef="start" targetRef="input"/>
             <userTask id="input">{input}</userTask><sequenceFlow id="b" sourceRef="input" targetRef="waiting"/>
             {wait}<sequenceFlow id="c" sourceRef="waiting" targetRef="future"/>
-            <userTask id="future" name="{(changed ? "new" : "old")}">{(changed ? future : "")}</userTask>
+            <userTask id="future" name="{(changed ? "Nová úloha" : "Původní úloha")}">{(changed ? future : "")}</userTask>
             <sequenceFlow id="d" sourceRef="future" targetRef="end"/><endEvent id="end"/>
             </process></definitions>
             """.Replace("targetRef=\"waiting\"", wait.Contains("id=\"replacement\"") ? "targetRef=\"replacement\"" : "targetRef=\"waiting\"").Replace("sourceRef=\"waiting\"", wait.Contains("id=\"replacement\"") ? "sourceRef=\"replacement\"" : "sourceRef=\"waiting\"");
@@ -83,7 +83,7 @@ internal static class Matrix
         await Scenario("Zrušení zadávání", Form(Field()), Form(Field("long", true)), wait, wait, ":back\n", reject: true, verify: v => Check(v["value"].Value.GetString() == "old", "Zrušení zachovává data"));
         await Scenario("Již pozastavená instance", Form(Field()), "", wait, wait, suspended: true);
         await Scenario("Aktuální formulář", "", Form(Field("long", true)), wait, wait, "5\n\n", advance: false);
-        await Scenario("Výčet kontroluje povolené hodnoty", Form(Field()), Form("<c:formField id=\"value\" type=\"enum\"><c:value id=\"allowed\" name=\"Allowed\"/></c:formField>"), wait, wait, "wrong\n\nallowed\n\n", verify: v => Check(v["value"].Value.GetString() == "allowed", "Výčet byl ověřen"));
+        await Scenario("Výčet kontroluje povolené hodnoty", Form(Field()), Form("<c:formField id=\"value\" type=\"enum\"><c:value id=\"allowed\" name=\"Povoleno\"/></c:formField>"), wait, wait, "wrong\n\nallowed\n\n", verify: v => Check(v["value"].Value.GetString() == "allowed", "Výčet byl ověřen"));
         await Scenario("Chyba serveru při migraci", Form(Field()), "", wait, wait, reject: true, fault: "migration", verify: v => Check(v.ContainsKey("value"), "Neúspěšná migrace zachovává data určená k odstranění"));
         await Scenario("Chyba odstranění a opakování", Form(Field()), "", wait, wait, fault: "delete", recover: true, verify: v => Check(!v.ContainsKey("value"), "Opakování dokončí odstranění"));
         await Scenario("Ztracená odpověď migrace a opakování", Form(Field()), "", wait, wait, fault: "lost", recover: true, verify: v => Check(!v.ContainsKey("value"), "Obnova po ztracené odpovědi"));
@@ -94,7 +94,7 @@ internal static class Matrix
         const string message = "<intermediateCatchEvent id=\"waiting\"><messageEventDefinition messageRef=\"message\"/></intermediateCatchEvent>";
         await Scenario("Odběr zprávy", "", "", message, message);
         await Scenario("Výslovné mapování přejmenovaného aktuálního kroku", "", "", wait, "<userTask id=\"replacement\"/>", "2\n");
-        await Scenario("Přejmenované pole", Form(Field()), Form("<c:formField id=\"renamed\" type=\"string\"/>"), wait, wait, "replacement value\n\n", verify: v => Check(!v.ContainsKey("value") && v["renamed"].Value.GetString() == "replacement value", "Hodnota přejmenovaného pole je vyžádána výslovně"));
+        await Scenario("Přejmenované pole", Form(Field()), Form("<c:formField id=\"renamed\" type=\"string\"/>"), wait, wait, "náhradní hodnota\n\n", verify: v => Check(!v.ContainsKey("value") && v["renamed"].Value.GetString() == "náhradní hodnota", "Hodnota přejmenovaného pole je vyžádána výslovně"));
         await Scenario("Číselné meze", Form(Field()), Form("<c:formField id=\"value\" type=\"long\"><c:validation><c:constraint name=\"min\" config=\"10\"/></c:validation></c:formField>"), wait, wait, "3\n\n12\n\n", verify: v => Check(v["value"].Value.GetInt64() == 12, "Číselné minimum je vynuceno"));
         const string parallel = "<subProcess id=\"waiting\"><startEvent id=\"s\"/><sequenceFlow id=\"p1\" sourceRef=\"s\" targetRef=\"fork\"/><parallelGateway id=\"fork\"/><sequenceFlow id=\"p2\" sourceRef=\"fork\" targetRef=\"left\"/><sequenceFlow id=\"p3\" sourceRef=\"fork\" targetRef=\"right\"/><userTask id=\"left\"/><userTask id=\"right\"/></subProcess>";
         await Scenario("Paralelní podproces", "", "", parallel, parallel);

@@ -3,7 +3,7 @@ using System.Text.Json;
 
 namespace Camunda.Api;
 
-/// <summary>Typovana promenna Camundy. Serializovane objekty zachovavaji metadata valueInfo.</summary>
+/// <summary>Typovaná proměnná Camundy. Serializované objekty zachovávají metadata valueInfo.</summary>
 public sealed record Variable(
     JsonElement Value,
     string Type,
@@ -116,7 +116,7 @@ public sealed record EventSubscription(
     string ActivityId,
     string ExecutionId);
 
-// Casove udaje Camundy pouzivaji posun +0000; retezce zachovavaji puvodni format protokolu.
+// Řetězce zachovávají původní formát časových údajů Camundy včetně posunu +0000.
 public sealed record HistoricProcess(
     string Id,
     string ProcessDefinitionId,
@@ -139,7 +139,7 @@ public sealed record HistoricActivity(
 
 public sealed record BpmnXml(string Id, string Bpmn20Xml);
 
-/// <summary>Zachovava stav enginu a telo chyby bez opakovani zapisu, ktery uz mohl probehnout.</summary>
+/// <summary>Uchovává stavový kód HTTP a tělo chybové odpovědi. Zápis již mohl proběhnout.</summary>
 public sealed class CamundaException(HttpStatusCode statusCode, string responseBody)
     : HttpRequestException($"Camunda vrátila stav {(int)statusCode}: {responseBody}", null, statusCode)
 {

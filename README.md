@@ -1,6 +1,6 @@
 # Správa procesů BPMN v Camundě
 
-Projekt obsahuje desktopovou aplikaci v Avalonia UI, editor BPMN v prohlížeči a knihovnu `Camunda.Api` pro přístup k REST API Camundy 7. Aplikace i knihovna používají C# a .NET 10.
+Projekt umožňuje spravovat procesy v Camundě 7 z desktopové aplikace, terminálu i vlastního programu v C#. Obsahuje také editor diagramů BPMN pro webový prohlížeč. Desktopová aplikace používá Avalonia UI. Všechny tři způsoby ovládání využívají knihovnu `Camunda.Api` pro .NET 10.
 
 ## Programové řízení bez GUI
 

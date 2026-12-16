@@ -20,7 +20,7 @@ var count = 0;
 void Check(bool value, string label) { if (!value) throw new Exception("CHYBA: " + label); count++; Console.WriteLine("ÚSPĚCH: " + label); }
 string Model(string id, string body, string globals = "") => $$"""
 <definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:c="http://camunda.org/schema/1.0/bpmn" targetNamespace="audit">{{globals}}
-<process id="{{id}}" name="Original" isExecutable="true" c:historyTimeToLive="1">{{body}}</process></definitions>
+<process id="{{id}}" name="Původní" isExecutable="true" c:historyTimeToLive="1">{{body}}</process></definitions>
 """;
 async Task<ProcessDefinition> Deploy(string id, string body, string globals = "")
 {
@@ -94,13 +94,13 @@ try
     catch (CamundaException) { Check((await api.GetInstanceAsync(instance.Id)).Id == instance.Id, "Odstranění bez kaskády chrání běžící instanci"); }
 
     var draft = await SandboxWorkspace.ImportAsync(api, definition, folder);
-    var edited = (await File.ReadAllTextAsync(draft)).Replace("name=\"Original\"", "name=\"Edited\"");
+    var edited = (await File.ReadAllTextAsync(draft)).Replace("name=\"Původní\"", "name=\"Upravený\"");
     await File.WriteAllTextAsync(draft, edited);
     var copiedDeployment = await SandboxWorkspace.DeployAsync(target, draft, default); deployments.Add((target, copiedDeployment.Id));
     var copied = (await target.GetDefinitionsAsync(0, 10000)).Single(d => d.Key == key);
     var testInstance = await target.StartByDefinitionAsync(copied.Id); instances.Add((target, testInstance.Id));
-    Check((await target.GetBpmnAsync(copied.Id)).Bpmn20Xml.Contains("Edited"), "Upravený koncept je nasazen do oddělené Camundy");
-    Check((await api.GetBpmnAsync(definition.Id)).Bpmn20Xml.Contains("Original") && (await api.GetInstanceAsync(instance.Id)).DefinitionId == definition.Id, "Testovací nasazení a spuštění nemění zdrojovou definici ani instanci");
+    Check((await target.GetBpmnAsync(copied.Id)).Bpmn20Xml.Contains("Upravený"), "Upravený koncept je nasazen do oddělené Camundy");
+    Check((await api.GetBpmnAsync(definition.Id)).Bpmn20Xml.Contains("Původní") && (await api.GetInstanceAsync(instance.Id)).DefinitionId == definition.Id, "Testovací nasazení a spuštění nemění zdrojovou definici ani instanci");
     var publish = await SandboxWorkspace.DeployAsync(api, draft, default); deployments.Add((api, publish.Id));
     var versions = await api.GetVersionsAsync(key);
     Check(versions.Select(d => d.Version).SequenceEqual([2, 1]) && (await api.GetDefinitionAsync(definition.Id)).Version == 1,
@@ -236,7 +236,7 @@ try
         ["forms/review.html"] = Encoding.UTF8.GetBytes("<form>audit form</form>"),
         ["decisions/audit.dmn"] = Encoding.UTF8.GetBytes($$"""
 <definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/" xmlns:c="http://camunda.org/schema/1.0/dmn" id="Definitions" name="audit" namespace="audit">
-<decision id="{{key}}_decision" name="Audit decision" c:historyTimeToLive="1"><decisionTable id="Table"><input id="Input"><inputExpression id="Expression" typeRef="string"><text>value</text></inputExpression></input><output id="Output" name="result" typeRef="string"/><rule id="Rule"><inputEntry id="When"><text>-</text></inputEntry><outputEntry id="Then"><text>"ok"</text></outputEntry></rule></decisionTable></decision></definitions>
+<decision id="{{key}}_decision" name="Kontrolní rozhodnutí" c:historyTimeToLive="1"><decisionTable id="Table"><input id="Input"><inputExpression id="Expression" typeRef="string"><text>value</text></inputExpression></input><output id="Output" name="result" typeRef="string"/><rule id="Rule"><inputEntry id="When"><text>-</text></inputEntry><outputEntry id="Then"><text>"ok"</text></outputEntry></rule></decisionTable></decision></definitions>
 """)
     };
     var bundleSource = await api.DeployResourcesAsync(key + " bundle", bundle, "audit-tenant"); deployments.Add((api, bundleSource.Id));

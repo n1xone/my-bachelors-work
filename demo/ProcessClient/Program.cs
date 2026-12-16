@@ -1,4 +1,8 @@
+using System.Globalization;
 using Camunda.Api;
+
+CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture =
+    CultureInfo.GetCultureInfo("cs-CZ");
 
 const string tenant = "api-demo";
 const string sandbox = "http://127.0.0.1:18080/engine-rest/";
@@ -68,6 +72,16 @@ catch (OperationCanceledException)
 catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidOperationException or
     FormatException or ArgumentException or System.Text.Json.JsonException or System.Xml.XmlException)
 {
-    Console.Error.WriteLine("Chyba ukázky: " + ex.Message);
+    var reason = ex switch
+    {
+        HttpRequestException { StatusCode: null } => "Testovací Camunda není dostupná. Zkontrolujte připojení a adresu serveru.",
+        UriFormatException => "Proměnná CAMUNDA_DEMO_URL neobsahuje platnou adresu serveru.",
+        FileNotFoundException file => $"Chybí soubor modelu {Path.GetFileName(file.FileName)}.",
+        DirectoryNotFoundException => "Chybí adresář s modely BPMN.",
+        System.Xml.XmlException xml => $"Neplatné XML modelu na řádku {xml.LineNumber}.",
+        System.Text.Json.JsonException { Path: not null } json => $"Neplatná odpověď JSON v místě {json.Path}.",
+        _ => ex.Message
+    };
+    Console.Error.WriteLine("Chyba ukázky: " + reason);
     return 1;
 }

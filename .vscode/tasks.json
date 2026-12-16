@@ -1,5 +1,8 @@
 {
     "version": "2.0.0",
+    "options": {
+        "env": { "DOTNET_CLI_UI_LANGUAGE": "cs-CZ" }
+    },
     "tasks": [
         {
             "label": "build",

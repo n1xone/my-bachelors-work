@@ -45,11 +45,11 @@ internal sealed partial class InteractiveConsole
             if (ui.Desktop is null)
             {
             ui.Line("  1 Úlohy    2 Externí úlohy    3 Zprávy / signály    4 Proměnné");
-            ui.Line("  5 Pozastavit / obnovit    6 Historie    7 Podprocesy    8 Joby / chyby");
+            ui.Line("  5 Pozastavit / obnovit    6 Historie    7 Podprocesy    8 Úlohy enginu / chyby");
             ui.Line("  9 Aktivity / přijímací úloha    10 Zrušit proces    11 Aktualizovat verzi    0 Zpět    Enter Obnovit");
             }
             var command = ui.Desktop is null ? await ui.Ask("Akce", ct)
-                : (await ui.Menu(["Úlohy", "Externí úlohy", "Zprávy / signály", "Proměnné", "Pozastavit / obnovit", "Historie", "Podprocesy", "Joby / chyby", "Aktivity / přijímací úloha", "Zrušit proces", "Aktualizovat verzi", "Obnovit"], ct)).ToString();
+                : (await ui.Menu(["Úlohy", "Externí úlohy", "Zprávy / signály", "Proměnné", "Pozastavit / obnovit", "Historie", "Podprocesy", "Úlohy enginu / chyby", "Aktivity / přijímací úloha", "Zrušit proces", "Aktualizovat verzi", "Obnovit"], ct)).ToString();
 
             if (command == "0")
                 return;
@@ -69,7 +69,7 @@ internal sealed partial class InteractiveConsole
                         break;
 
                     case "2":
-                        var job = await ui.Select(external, t => $"{t.TopicName} | počet pokusů: {t.Retries?.ToString() ?? "—"} | worker: {t.WorkerId ?? "—"}", ct);
+                        var job = await ui.Select(external, t => $"{t.TopicName} | počet pokusů: {t.Retries?.ToString() ?? "—"} | pracovník: {t.WorkerId ?? "—"}", ct);
 
                         if (job is not null)
                             await ExternalTaskAsync(process, job, ct);
@@ -181,7 +181,7 @@ internal sealed partial class InteractiveConsole
 
     private async Task JobsAsync(string id, CancellationToken ct)
     {
-        ui.Heading("Joby • časovače a asynchronní akce");
+        ui.Heading("Úlohy enginu • časovače a asynchronní akce");
         var job = await ui.Select(await Pagination.ReadAllAsync((offset, limit) => api.GetJobsAsync(id, offset, limit, ct)),
             j => $"{j.Id} | počet pokusů: {j.Retries} | termín: {j.DueDate ?? "nyní"} | {j.ExceptionMessage ?? "bez chyby"}", ct);
 
@@ -197,7 +197,7 @@ internal sealed partial class InteractiveConsole
 
             case 2:
                 await api.ExecuteJobAsync(job.Id, ct);
-                ui.Success("Job proveden.");
+                ui.Success("Úloha enginu byla provedena.");
                 break;
         }
     }

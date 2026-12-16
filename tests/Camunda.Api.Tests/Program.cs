@@ -99,7 +99,7 @@ Check(handler.Method == HttpMethod.Delete && handler.Uri!.AbsolutePath.EndsWith(
 await Throws<ArgumentOutOfRangeException>(() => api.GetDefinitionsAsync(-1), "Záporný posun je odmítnut");
 await Throws<ArgumentException>(() => api.FetchAndLockAsync("w", []), "Prázdný seznam témat je odmítnut");
 handler.Status = HttpStatusCode.InternalServerError;
-handler.Response = """{"type":"ProcessEngineException","message":"bad expression"}""";
+handler.Response = """{"type":"ProcessEngineException","message":"neplatný výraz"}""";
 var before = handler.Calls;
 
 try
@@ -109,7 +109,7 @@ try
 }
 catch (CamundaException ex)
 {
-    Check(ex.StatusCode == HttpStatusCode.InternalServerError && ex.ResponseBody.Contains("bad expression"), "Stav a podrobnosti chyby Camundy jsou zachovány");
+    Check(ex.StatusCode == HttpStatusCode.InternalServerError && ex.ResponseBody.Contains("neplatný výraz"), "Stav a podrobnosti chyby Camundy jsou zachovány");
 }
 Check(handler.Calls == before + 1, "Zápis se automaticky neopakuje");
 handler.Status = HttpStatusCode.NotFound;
@@ -170,7 +170,7 @@ var multiForm = """<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MOD
 Check(VariableEditor.ReadBpmnFields(multiForm, null, "b").Single().Name == "B", "Startovní formulář patří vybranému procesu balíčku");
 var nestedStart = multiForm.Replace("<startEvent id=\"sb\">", "<subProcess id=\"nested\"><startEvent id=\"inner\"/></subProcess><startEvent id=\"sb\">");
 Check(VariableEditor.ReadBpmnFields(nestedStart, null, "b").Single().Name == "B", "Vnořený start nepřebírá formulář nadřazeného procesu");
-var form = VariableEditor.ReadBpmnFields("""<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:c="http://camunda.org/schema/1.0/bpmn"><process id="p"><userTask id="t"><extensionElements><c:formData><c:formField id="approved" label="Approve" type="boolean" defaultValue="true" /></c:formData></extensionElements></userTask></process></definitions>""", "t");
+var form = VariableEditor.ReadBpmnFields("""<definitions xmlns="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:c="http://camunda.org/schema/1.0/bpmn"><process id="p"><userTask id="t"><extensionElements><c:formData><c:formField id="approved" label="Schválit" type="boolean" defaultValue="true" /></c:formData></extensionElements></userTask></process></definitions>""", "t");
 Check(form.Single().Type == "boolean" && form.Single().Default == "true", "Metadata formuláře se čtou bez kódu specifického pro model");
 var terminal = new Terminal(new StringReader("wrong\n2\n"), new StringWriter());
 Check(await terminal.Menu(["A", "B"], default) == 2, "Neplatný vstup neopustí nabídku");
@@ -233,7 +233,7 @@ try
     using var sourceHandler = new ImportStub();
     using var sourceHttp = new HttpClient(sourceHandler) { BaseAddress = new Uri("http://source.test/engine-rest/") };
     var sourceClient = new CamundaClient(sourceHttp);
-    var definition = new ProcessDefinition("../../prace:14", "prace_1", "BAKALARKA", 14, "deployment", false, "tenant-a", "folder/registration.bpmn");
+    var definition = new ProcessDefinition("../../prace:14", "prace_1", "Registrace uživatele", 14, "deployment", false, "tenant-a", "folder/registration.bpmn");
     var draft = await SandboxWorkspace.ImportAsync(sourceClient, definition, importRoot);
     Check(Path.GetFullPath(draft).StartsWith(Path.GetFullPath(importRoot) + Path.DirectorySeparatorChar), "Nedůvěryhodná ID definic neopustí pracovní adresář");
     Check(File.ReadAllText(draft).Contains("prace_1"), "Registrace se importuje z hlavní Camundy");
@@ -264,7 +264,7 @@ try
         var offlineTerminal = new Terminal(new StringReader("1\n1\n0\n0\n"), output);
         var sandboxCalls = handler.Calls;
         await new InteractiveConsole(api, offlineTerminal, true, sourceClient).RunAsync(CamundaConnections.SandboxAddress, default);
-        Check(output.ToString().Contains("uloženými kopiemi") && output.ToString().Contains("BAKALARKA"), "Bez připojení lze otevřít uložené kopie hlavních procesů");
+        Check(output.ToString().Contains("uloženými kopiemi") && output.ToString().Contains("Registrace uživatele"), "Bez připojení lze otevřít uložené kopie hlavních procesů");
         Check(handler.Calls == sandboxCalls, "Prohlížení uložených modelů nenasazuje ani nespouští procesy");
         sourceHandler.Offline = false;
     }
@@ -334,7 +334,7 @@ sealed class ImportStub : HttpMessageHandler
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
     {
         Methods.Add(request.Method);
-        if (Offline) throw new HttpRequestException("source offline");
+        if (Offline) throw new HttpRequestException("Zdroj není dostupný");
         var path = request.RequestUri!.AbsolutePath;
         var body = path.EndsWith("/process-definition") ? JsonSerializer.Serialize(Definitions, new JsonSerializerOptions(JsonSerializerDefaults.Web))
             : path.EndsWith("/xml") ? "{\"bpmn20Xml\":\"<definitions />\"}"

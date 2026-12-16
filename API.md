@@ -1,6 +1,8 @@
 # Camunda.Api pro externí aplikace
 
-Knihovna pro .NET 10 poskytuje programový přístup k procesům v Camundě 7. Desktop i samostatná aplikace používají stejný kontrakt. Každý klient má vlastní připojení a životní cyklus.
+Knihovna pro .NET 10 poskytuje programový přístup k procesům v Camundě 7. Desktopová aplikace, CLI a externí klient používají stejné rozhraní. Každý klient spravuje své připojení.
+
+Programy mohou číst stav instance z vlastnosti `ProcessState.Status` nebo z pole `status` ve výstupu příkazu `state`. Například hodnota `Waiting` se ve výpisu ukázkového klienta zobrazuje jako „Čeká“. Pro automatizaci používejte hodnoty rozhraní API nebo JSON.
 
 ```mermaid
 flowchart TD
@@ -129,7 +131,7 @@ Následující metody mají příponu `Async`. U seznamů se používají parame
 | Uživatelské úlohy | `GetTasks`, `GetTask`, `GetTaskFormVariables`, `ClaimTask`, `UnclaimTask`, `SubmitTaskForm`, `CompleteTask` |
 | Externí úlohy | `GetExternalTasks`, `GetExternalTask`, `GetExternalTaskVariables`, `FetchAndLock`, `LockExternalTask`, `CompleteExternalTask`, `FailExternalTask`, `SetExternalTaskRetries` |
 | Data | `GetVariables`, `GetVariable`, `GetVariableData`, `SetVariables`, `DeleteVariables` |
-| Joby a incidenty | `GetJobs`, `SetJobRetries`, `ExecuteJob`, `GetIncidents` |
+| Úlohy enginu a incidenty | `GetJobs`, `SetJobRetries`, `ExecuteJob`, `GetIncidents` |
 | Historie | `GetProcessHistory`, `GetHistory`, `GetActivityHistory` |
 | Migrace | `GenerateMigration`, `ValidateMigration`, `Migrate` |
 

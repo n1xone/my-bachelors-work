@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace Camunda.Api;
 
-/// <summary>HTTP klient pro Camunda 7 REST. Volajici nastavi HttpClient, adresu, prihlaseni a casovy limit.</summary>
+/// <summary>Klient REST API Camundy 7. Volající nastaví adresu, přihlášení a časový limit v HttpClient.</summary>
 public sealed partial class CamundaClient : IProcessClient
 {
     private readonly HttpClient http;
@@ -98,7 +98,7 @@ public sealed partial class CamundaClient : IProcessClient
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(bpmn);
         ArgumentException.ThrowIfNullOrWhiteSpace(fileName);
-        // Bufferovani zachova stream volajiciho i po uvolneni multipart obsahu.
+        // Kopie dat umožní uvolnit obsah požadavku bez uzavření datového proudu volajícího.
         using var buffer = new MemoryStream();
         await bpmn.CopyToAsync(buffer, ct).ConfigureAwait(false);
         return await DeployResourcesAsync(name, new Dictionary<string, byte[]> { [Path.GetFileName(fileName)] = buffer.ToArray() }, ct: ct);

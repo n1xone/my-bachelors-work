@@ -43,7 +43,7 @@ async function json(url) {
     }
     if (!url) throw new Error('Editor neposkytl adresu: ' + output);
     browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || '/usr/bin/chromium', headless: true, args: ['--no-sandbox'] });
-    const page = await browser.newPage();
+    const page = await browser.newPage({ locale: Intl.DateTimeFormat().resolvedOptions().locale });
     const errors = []; page.on('pageerror', e => errors.push(e.message));
     await page.goto(url);
     const task = page.locator('.djs-shape[data-element-id="registration_form"]');

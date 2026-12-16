@@ -2,7 +2,7 @@
 
 ## Příprava a spuštění
 
-Nainstalujte .NET 10 SDK a Node.js s npm. Pro testovací Camundu potřebujete spuštěný Docker s Compose. Z kořene projektu jednou sestavte webový editor a spusťte aplikaci:
+Nainstalujte .NET 10 SDK a Node.js s npm. Pro testovací Camundu potřebujete spuštěný Docker s Compose. V kořenové složce projektu sestavte webový editor a spusťte aplikaci.
 
 ```bash
 cd BpmnEditor
@@ -12,7 +12,15 @@ cd ..
 dotnet run
 ```
 
-Otevře se desktopové okno s volbou **Testovací Camunda · bezpečné testování** a **Hlavní Camunda · hlavní server**. Tlačítka nahrazují číselné volby terminálu. Výsledky jsou vpravo; starší zprávy jsou v rozbalovacím protokolu. Chyba zůstává viditelná do další akce.
+Otevře se okno s volbami **Testovací Camunda · bezpečné testování** a **Hlavní Camunda · hlavní server**. Výsledky se zobrazují vpravo. Starší zprávy najdete v rozbalovacím protokolu. Chyba zůstává viditelná do další akce.
+
+## Jazyk aplikace a nástrojů
+
+Aplikace a klient `ProcessClient` používají české prostředí nezávisle na jazyku systému. Příkazy CLI vracejí data v původním formátu API. Názvy z importovaných procesů, hodnoty proměnných a odpovědi serveru se zobrazují v původním znění.
+
+Jazyk sestavení řídí .NET SDK. Pro český výstup v aktuálním terminálu Bash použijte `export DOTNET_CLI_UI_LANGUAGE=cs-CZ`. V PowerShellu použijte `$env:DOTNET_CLI_UI_LANGUAGE = "cs-CZ"`. Nastavení platí pro následující příkazy v daném terminálu.
+
+## Připojení ke Camundě
 
 Hlavní Camunda musí být spuštěna samostatně. Výchozí adresa je `http://localhost:8080/engine-rest/`; jinou nastavíte například takto:
 
@@ -62,7 +70,7 @@ Pole se načítají z `camunda:formData`. U standardních fakturačních ukázek
 | `String` | Text |
 | `Boolean` | `ano/ne` nebo `true/false` |
 | `Integer`, `Long` | Celé číslo |
-| `Double` | Číslo s desetinnou tečkou |
+| `Double` | Číslo s desetinnou čárkou nebo tečkou |
 | `Date` | Například `27.07.2006`, `2006-07-27` nebo datum s časovým pásmem |
 | `Json` | Platný JSON; server musí daný typ podporovat |
 | `Object` | Objekt Camundy s poli `value`, `type: "Object"` a `valueInfo` |

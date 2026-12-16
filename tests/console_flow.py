@@ -29,7 +29,7 @@ def start(key, variables=None):
     number = next(i+1 for i, d in enumerate(definitions) if d['key'] == key)
     label = 'console-test-' + uuid.uuid4().hex
     labels.append(label)
-    # Hlavni menu / definice / spusteni / oznaceni / znama pole / zadani dalsich promennych.
+    # Hlavní nabídka, definice, spuštění, označení, známá pole a další proměnné.
     return label, ['1', str(number), '1', label, *(variables or []), '']
 
 def assert_completed(label):

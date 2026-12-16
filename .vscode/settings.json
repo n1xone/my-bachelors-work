@@ -1,4 +1,7 @@
 {
+  "terminal.integrated.env.linux": {
+    "DOTNET_CLI_UI_LANGUAGE": "cs-CZ"
+  },
   "files.exclude": {
     "**/bin": true,
     "**/obj": true,

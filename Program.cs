@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Camunda.Api;
 using Bakalarka.ConsoleApp;
@@ -7,6 +8,8 @@ internal static class EntryPoint
     [STAThread]
     public static int Main(string[] args)
     {
+        CultureInfo.DefaultThreadCurrentCulture = CultureInfo.DefaultThreadCurrentUICulture =
+            CultureInfo.GetCultureInfo("cs-CZ");
         if (args.Length == 0 || args[0] == "desktop")
             return Bakalarka.Desktop.DesktopApp.Run();
         return RunCliAsync(args).GetAwaiter().GetResult();
@@ -34,7 +37,7 @@ internal static class EntryPoint
             Použití: dotnet run -- <příkaz> [argumenty]
 
             desktop                           (výchozí desktopové okno)
-            terminal                          (konzole s výběrem hlavní / testovací Camunda)
+            terminal                          (výběr hlavní nebo testovací Camundy)
             menu                              (konzolové ovládání hlavní Camundy)
             watch [processKey|-] [intervalMs]  (samostatné sledování do Ctrl+C)
             deploy <soubor.bpmn> [název]
@@ -64,7 +67,7 @@ internal static class EntryPoint
             demo [cesta-ke-kořeni-projektu]
             visualize <model.bpmn> [--no-browser] (editor BPMN; volitelně bez otevření prohlížeče)
             sandbox import <definitionId>       (zkopírovat zdrojové nasazení pouze do testovací Camundy)
-            sandbox <command> [arguments]        (směřovat požadavky do testovací Camundy na portu 18080)
+            sandbox <příkaz> [argumenty]        (testovací Camunda na portu 18080)
 
             Výchozí CAMUNDA_URL=http://localhost:8080/engine-rest/
             Volitelné: CAMUNDA_USERNAME, CAMUNDA_PASSWORD (HTTP Basic).
@@ -324,12 +327,9 @@ internal static class EntryPoint
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested) { Console.Error.WriteLine("Zrušeno uživatelem."); return 130; }
         catch (OperationCanceledException) { Console.Error.WriteLine("Camunda neodpověděla včas. U zápisu ověřte stav před opakováním."); return 1; }
-        catch (Exception ex) when (ex is HttpRequestException or IOException or ArgumentException or JsonException or FormatException or OverflowException or InvalidOperationException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is HttpRequestException or IOException or UnauthorizedAccessException or ArgumentException or JsonException or FormatException or OverflowException or InvalidOperationException or PlatformNotSupportedException or System.Xml.XmlException)
         {
-            Console.Error.WriteLine(ex.Message);
-
-            if (ex.InnerException is not null)
-                Console.Error.WriteLine(ex.GetBaseException().Message);
+            Console.Error.WriteLine(Terminal.ErrorMessage(ex));
 
             return 1;
         }
